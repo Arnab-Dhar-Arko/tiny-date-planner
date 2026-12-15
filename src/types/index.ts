@@ -11,6 +11,7 @@ export interface Trip {
   end_date: string;
   home_currency: string;
   is_group?: boolean;
+  share_emails?: string[];
   created_at: string;
   updated_at: string;
 }
@@ -28,12 +29,22 @@ export interface Expense {
   notes?: string;
   location?: string;
   paid_by_participant_id?: string;
+  paid_by_name?: string;
+  receipt_image?: string;
   split_type?: SplitType;
   created_at: string;
   updated_at: string;
 }
 
 export type SplitType = "equal" | "exact" | "percentage";
+
+export interface PlacePin {
+  key: string;
+  label: string;
+  lat: number;
+  lon: number;
+  updated_at: string;
+}
 
 export interface Participant {
   id: string;
@@ -77,6 +88,7 @@ export interface BackupData {
   participants: Participant[];
   expenseSplits: ExpenseSplit[];
   transfers: Transfer[];
+  places?: PlacePin[];
 }
 
 export interface Toast {

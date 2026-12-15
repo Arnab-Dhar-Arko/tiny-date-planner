@@ -3,7 +3,7 @@ import { useState } from "react";
 import { currencies } from "../data/categories";
 import { db } from "../db/database";
 import type { Participant, Trip } from "../types";
-import { dateInputValue } from "../utils/format";
+import { dateInputValue, parseAmount } from "../utils/format";
 
 export function TripForm({ trip, participants: initialParticipants = [], onDone, onCancel, notify }: {
   trip?: Trip;
@@ -24,7 +24,15 @@ export function TripForm({ trip, participants: initialParticipants = [], onDone,
   const [participants, setParticipants] = useState<Participant[]>(initialParticipants.length ? initialParticipants : []);
   const namedParticipants = participants.filter((participant) => participant.name.trim());
   const groupValid = !isGroup || (namedParticipants.length >= 2 && namedParticipants.length <= 5);
-  const valid = name.trim() && Number(totalBudget) > 0 && Number(dailyBudget) > 0 && startDate && endDate && endDate >= startDate && groupValid;
+  const valid = name.trim() && parseAmount(totalBudget) > 0 && parseAmount(dailyBudget) > 0 && startDate && endDate && endDate >= startDate && groupValid;
+  const [tried, setTried] = useState(false);
+  const problems = [
+    !name.trim() && "add a trip name",
+    !(parseAmount(totalBudget) > 0) && "enter a total budget",
+    !(parseAmount(dailyBudget) > 0) && "enter a daily target",
+    (!startDate || !endDate) && "pick the dates",
+    !groupValid && "name at least two people",
+  ].filter(Boolean) as string[];
 
   function addParticipant() {
     if (participants.length >= 5) return;
@@ -46,12 +54,12 @@ export function TripForm({ trip, participants: initialParticipants = [], onDone,
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
-    if (!valid) return;
+    if (!valid) { setTried(true); return; }
     const now = new Date().toISOString();
     const id = trip?.id ?? crypto.randomUUID();
     await db.transaction("rw", [db.trips, db.participants, db.expenses, db.expenseSplits, db.transfers], async () => {
       await db.trips.put({
-        id, name: name.trim(), total_budget: Number(totalBudget), daily_budget: Number(dailyBudget),
+        id, name: name.trim(), total_budget: parseAmount(totalBudget), daily_budget: parseAmount(dailyBudget),
         start_date: startDate, end_date: endDate, home_currency: currency, is_group: isGroup,
         created_at: trip?.created_at ?? now, updated_at: now,
       });
@@ -91,10 +99,10 @@ export function TripForm({ trip, participants: initialParticipants = [], onDone,
 
   return (
     <form className="form-stack" onSubmit={submit}>
-      <label className="field full"><span>Trip name</span><input autoFocus value={name} onChange={(event) => setName(event.target.value)} placeholder="Summer in Japan" required /></label>
+      <label className="field full"><span>Trip name</span><input autoFocus value={name} onChange={(event) => setName(event.target.value)} placeholder="Summer in Japan" maxLength={60} /></label>
       <div className="form-grid">
-        <label className="field"><span>Total budget</span><input type="number" min="0" step="any" value={totalBudget} onChange={(event) => setTotalBudget(event.target.value)} placeholder="10,000" required /></label>
-        <label className="field"><span>Daily target</span><input type="number" min="0" step="any" value={dailyBudget} onChange={(event) => setDailyBudget(event.target.value)} placeholder="100" required /></label>
+        <label className="field"><span>Total budget</span><input type="text" inputMode="decimal" autoComplete="off" value={totalBudget} onChange={(event) => setTotalBudget(event.target.value)} placeholder="2000" /></label>
+        <label className="field"><span>Daily target</span><input type="text" inputMode="decimal" autoComplete="off" value={dailyBudget} onChange={(event) => setDailyBudget(event.target.value)} placeholder="100" /></label>
         <label className="field"><span>Start date</span><input type="date" value={startDate} onChange={(event) => setStartDate(event.target.value)} required /></label>
         <label className="field"><span>End date</span><input type="date" min={startDate} value={endDate} onChange={(event) => setEndDate(event.target.value)} required /></label>
       </div>
@@ -113,7 +121,8 @@ export function TripForm({ trip, participants: initialParticipants = [], onDone,
         </section>
       )}
       {endDate < startDate && <p className="form-error">End date must be after the start date.</p>}
-      <div className="form-actions"><button type="button" className="button secondary" onClick={onCancel}>Cancel</button><button className="button primary" disabled={!valid}>{trip ? "Save trip" : "Create trip"}</button></div>
+      {tried && problems.length > 0 && <p className="form-problems" role="alert">To save, please {problems.join(", ")}.</p>}
+      <div className="form-actions"><button type="button" className="button secondary" onClick={onCancel}>Cancel</button><button className={`button primary ${valid ? "" : "looks-incomplete"}`}>{trip ? "Save trip" : "Create trip"}</button></div>
     </form>
   );
 }

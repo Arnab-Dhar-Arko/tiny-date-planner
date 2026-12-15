@@ -1,5 +1,5 @@
 import Dexie, { type EntityTable } from "dexie";
-import type { BackupData, ExchangeRate, Expense, ExpenseSplit, Participant, Transfer, Trip } from "../types";
+import type { BackupData, ExchangeRate, Expense, ExpenseSplit, Participant, PlacePin, Transfer, Trip } from "../types";
 
 class RoamDatabase extends Dexie {
   trips!: EntityTable<Trip, "id">;
@@ -8,6 +8,7 @@ class RoamDatabase extends Dexie {
   participants!: EntityTable<Participant, "id">;
   expenseSplits!: EntityTable<ExpenseSplit, "id">;
   transfers!: EntityTable<Transfer, "id">;
+  places!: EntityTable<PlacePin, "key">;
 
   constructor() {
     super("roam-budget");
@@ -24,6 +25,7 @@ class RoamDatabase extends Dexie {
       expenseSplits: "id, expense_id, participant_id, [expense_id+participant_id]",
       transfers: "id, trip_id, from_participant_id, to_participant_id, timestamp",
     });
+    this.version(3).stores({ places: "key" });
   }
 }
 
@@ -90,6 +92,7 @@ export async function exportBackup(): Promise<BackupData> {
     participants: await db.participants.toArray(),
     expenseSplits: await db.expenseSplits.toArray(),
     transfers: await db.transfers.toArray(),
+    places: await db.places.toArray(),
   };
 }
 
@@ -102,20 +105,22 @@ export async function importBackup(value: unknown) {
     participants?: Participant[];
     expenseSplits?: ExpenseSplit[];
     transfers?: Transfer[];
+    places?: PlacePin[];
   };
   const baseValid = (data.version === 1 || data.version === 2) && Array.isArray(data.trips) && Array.isArray(data.expenses) && Array.isArray(data.exchangeRates);
   if (!baseValid) {
-    throw new Error("This does not look like a valid Roam Budget backup.");
+    throw new Error("This does not look like a valid TravelTab backup.");
   }
   const participants = Array.isArray(data.participants) ? data.participants : [];
   const expenseSplits = Array.isArray(data.expenseSplits) ? data.expenseSplits : [];
   const transfers = Array.isArray(data.transfers) ? data.transfers : [];
-  await db.transaction("rw", [db.trips, db.expenses, db.exchangeRates, db.participants, db.expenseSplits, db.transfers], async () => {
+  await db.transaction("rw", [db.trips, db.expenses, db.exchangeRates, db.participants, db.expenseSplits, db.transfers, db.places], async () => {
     await db.trips.bulkPut(data.trips!);
     await db.expenses.bulkPut(data.expenses!);
     await db.exchangeRates.bulkPut(data.exchangeRates!);
     await db.participants.bulkPut(participants);
     await db.expenseSplits.bulkPut(expenseSplits);
     await db.transfers.bulkPut(transfers);
+    if (Array.isArray(data.places)) await db.places.bulkPut(data.places);
   });
 }
