@@ -45,6 +45,14 @@ export async function setupNativeShell(options: { onBack: () => boolean }) {
   new MutationObserver(applyTheme).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
 }
 
+/** Close the Android app completely (used by Log out). Returns false outside the app. */
+export async function exitNativeApp() {
+  if (!isNativeApp()) return false;
+  const { App } = await import("@capacitor/app");
+  await App.exitApp();
+  return true;
+}
+
 /** A light vibration on key actions in the Android app (no-op elsewhere). */
 export async function haptic(kind: "light" | "medium" | "success" = "light") {
   if (!isNativeApp()) return;

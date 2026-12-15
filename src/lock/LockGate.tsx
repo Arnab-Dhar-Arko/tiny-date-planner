@@ -3,7 +3,7 @@ import { ArrowLeft, Delete, Eye, EyeOff, Lock, ShieldCheck, X } from "lucide-rea
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { Logo } from "../components/Logo";
 import { APP_NAME, POLICY, POLICY_UPDATED } from "../legal/policy";
-import { haptic } from "../native";
+import { exitNativeApp, haptic } from "../native";
 import {
   attemptState, checkLegacyPin, checkPassword, checkPin, clearMisses, createAccount, EMAIL_RE, eraseDevice, loadLegacy, loadProfile,
   isSignedOut, passwordStrength, recordMiss, RELOCK_AFTER_MS, setPassword, setPin, setSignedOut, storageWorks, updateDetails, type Profile,
@@ -36,7 +36,8 @@ type Screen =
   | { kind: "unlock" }
   | { kind: "change-current" }
   | { kind: "password"; purpose: "unlock" | "reset-pin" | "signin" }
-  | { kind: "forgot" };
+  | { kind: "forgot" }
+  | { kind: "logged-out" };
 
 export function LockGate({ children }: { children: ReactNode }) {
   const canStore = useRef(storageWorks()).current;
@@ -93,7 +94,15 @@ export function LockGate({ children }: { children: ReactNode }) {
   const api: AccountApi = {
     profile,
     lock: () => setScreen({ kind: "unlock" }),
-    logout: () => { setSignedOut(true); setEverOpened(false); setScreen({ kind: "password", purpose: "signin" }); },
+    logout: () => {
+      setSignedOut(true);
+      setEverOpened(false); // unmount the app: nothing of the trips stays on screen
+      setScreen({ kind: "logged-out" });
+      void exitNativeApp().then((exited) => {
+        // Installed web app / browser tab: try to close it (browsers only allow this for some windows)
+        if (!exited) try { window.close(); } catch { /* the goodbye screen stays */ }
+      });
+    },
     changePin: () => setScreen({ kind: "change-current" }),
     updateDetails: (details) => { if (profile) setProfile(updateDetails(profile, details)); },
     verifyPassword: async (password) => Boolean(profile && (await checkPassword(profile, password))),
@@ -177,6 +186,18 @@ export function LockGate({ children }: { children: ReactNode }) {
       lockScreen = <PasswordUnlock email={profile?.email ?? ""} purpose={screen.purpose} onBack={goBack} onForgot={() => setScreen({ kind: "forgot" })}
         check={async (password) => Boolean(profile && (await checkPassword(profile, password)))}
         onSuccess={() => { clearMisses(); setSignedOut(false); setScreen(screen.purpose === "reset-pin" ? { kind: "pin-new", purpose: "reset" } : { kind: "open" }); }} />;
+      break;
+    case "logged-out":
+      lockScreen = (
+        <main className="lock-screen">
+          <div className="lock-card logged-out-card">
+            <Logo size={64} title={APP_NAME} />
+            <h1>You're logged out</h1>
+            <p>Your trips are safe on this phone. You can close {APP_NAME} now. Next time you open it, sign in with your password.</p>
+            <p className="lock-foot"><Lock size={13} /> Nothing is shown until you sign in again.</p>
+          </div>
+        </main>
+      );
       break;
     case "forgot":
       lockScreen = (

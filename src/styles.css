@@ -634,3 +634,4 @@ button, a, input, select, textarea, label, [role="tab"] { -webkit-tap-highlight-
 .swipe-tip svg:first-child { flex: none; color: var(--accent); }
 .swipe-tip span { flex: 1; }
 .swipe-tip button { display: grid; place-items: center; width: 36px; height: 36px; color: var(--muted); }
+.logged-out-card { justify-items: center; padding: 32px 24px; } .logged-out-card .lock-foot { justify-content: center; }
