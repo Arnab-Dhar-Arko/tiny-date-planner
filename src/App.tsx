@@ -9,6 +9,13 @@ import { Header } from "./components/Header";
 import { Modal } from "./components/Modal";
 import { RateForm } from "./components/RateForm";
 import { SettlementForm } from "./components/SettlementForm";
+import { ShareSheet } from "./components/ShareSheet";
+import { Logo } from "./components/Logo";
+import { SyncBadge } from "./components/SyncBadge";
+import { clearEverywhere, startSharedSync, syncStore } from "./sync/shared";
+import { saveFile } from "./sync/downloads";
+import { useSyncState } from "./sync/useSync";
+import { setupNativeShell } from "./native";
 import { TripForm } from "./components/TripForm";
 import { TripSwitcher } from "./components/TripSwitcher";
 import { db, deleteExpenseWithSplits, deleteTripWithGroupData, exportBackup, importBackup, initializeDatabase } from "./db/database";
@@ -21,7 +28,7 @@ import type { Category, ExchangeRate, Expense, ExpenseSplit, Participant, Toast,
 import type { SettlementSuggestion } from "./utils/group";
 
 type ModalState =
-  | { type: "expense"; expense?: Expense }
+  | { type: "expense"; expense?: Expense; receipt?: string }
   | { type: "trip"; trip?: Trip }
   | { type: "switch" }
   | { type: "rate"; rate?: ExchangeRate }
@@ -31,6 +38,7 @@ type ModalState =
   | { type: "delete-transfer"; transfer: Transfer }
   | { type: "settlement"; suggestion: SettlementSuggestion }
   | { type: "clear" }
+  | { type: "share" }
   | null;
 
 export default function App() {
@@ -53,7 +61,22 @@ export default function App() {
   const expenseIds = new Set(expenses.map((expense) => expense.id));
   const expenseSplits: ExpenseSplit[] = allSplits.filter((split) => expenseIds.has(split.expense_id));
 
-  useEffect(() => { initializeDatabase().finally(() => setReady(true)); }, []);
+  const sync = useSyncState();
+  const shared = sync.mode === "shared";
+  useEffect(() => { initializeDatabase().finally(() => { setReady(true); void startSharedSync(); }); }, []);
+  useEffect(() => syncStore.onMessage((message, tone) => notify(message, tone)), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const backState = useRef({ modal, view });
+  backState.current = { modal, view };
+  useEffect(() => {
+    void setupNativeShell({
+      onBack: () => {
+        if (document.querySelector(".lock-screen")) return true;
+        if (backState.current.modal) { setModal(null); return true; }
+        if (backState.current.view !== "entries") { setView("entries"); return true; }
+        return false;
+      },
+    });
+  }, []);
   useEffect(() => {
     if (currentTrip && currentTrip.id !== currentTripId) setCurrentTripId(currentTrip.id);
   }, [currentTrip, currentTripId]);
@@ -110,23 +133,19 @@ export default function App() {
   }
 
   async function clearData() {
-    await db.transaction("rw", [db.trips, db.expenses, db.exchangeRates, db.participants, db.expenseSplits, db.transfers], async () => {
-      await Promise.all([db.trips.clear(), db.expenses.clear(), db.exchangeRates.clear(), db.participants.clear(), db.expenseSplits.clear(), db.transfers.clear()]);
+    if (shared) await clearEverywhere();
+    else await db.transaction("rw", [db.trips, db.expenses, db.exchangeRates, db.participants, db.expenseSplits, db.transfers, db.places], async () => {
+      await Promise.all([db.trips.clear(), db.expenses.clear(), db.exchangeRates.clear(), db.participants.clear(), db.expenseSplits.clear(), db.transfers.clear(), db.places.clear()]);
     });
     setCurrentTripId("");
     setModal(null);
-    notify("All local data cleared.");
+    notify(shared ? "All data cleared for everyone." : "All local data cleared.");
   }
 
   async function downloadBackup() {
     const data = await exportBackup();
-    const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = `roam-budget-${new Date().toISOString().slice(0, 10)}.json`;
-    anchor.click();
-    URL.revokeObjectURL(url);
-    notify("Backup exported.");
+    const result = await saveFile(`traveltab-backup-${new Date().toLocaleDateString("en-CA")}.json`, JSON.stringify(data, null, 2));
+    notify(result.ok ? "Backup saved." : result.message, result.ok ? "success" : "error");
   }
 
   async function uploadBackup(event: React.ChangeEvent<HTMLInputElement>) {
@@ -152,7 +171,7 @@ export default function App() {
   if (!currentTrip) {
     return (
       <main className="welcome-screen">
-        <div className="brand-mark"><span>R</span><strong>Roam Budget</strong></div>
+        <div className="brand-mark"><Logo size={40} /><strong>TravelTab</strong></div>
         <section><p className="eyebrow">Local-first travel finance</p><h1>Your next adventure<br /><em>starts here.</em></h1><p>Create a trip to begin tracking expenses privately on this device.</p><button className="button primary" onClick={() => setModal({ type: "trip" })}><Plus size={17} /> Create your first trip</button></section>
         <Modal open={modal?.type === "trip"} onClose={() => setModal(null)} title="Create your first trip" eyebrow="New adventure"><TripForm onDone={chooseTrip} onCancel={() => setModal(null)} notify={notify} /></Modal>
       </main>
@@ -161,25 +180,33 @@ export default function App() {
 
   return (
     <div className="app-background">
-      <div className="desktop-brand"><span>R</span><div><strong>Roam Budget</strong><small>Travel farther, spend smarter.</small></div></div>
+      <div className="desktop-brand"><Logo size={38} /><div><strong>TravelTab</strong><small>Every trip's shared tab, settled.</small></div></div>
       <main className="app-shell">
-        <Header trip={currentTrip} onMenu={() => setView("settings")} onAddTrip={() => setModal({ type: "trip" })} onSwitchTrip={() => setModal({ type: "switch" })} />
+        <Header trip={currentTrip} onMenu={() => setView("settings")} onShare={() => setModal({ type: "share" })} onSwitchTrip={() => setModal({ type: "switch" })} />
+        <SyncBadge onClick={() => setModal({ type: "share" })} />
         <div className="app-content">
           <AnimatePresence mode="wait" initial={false}>
             <motion.div key={view} initial={reduceMotion ? false : { opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} exit={reduceMotion ? undefined : { opacity: 0, x: -8 }} transition={{ duration: 0.18 }}>
               {view === "entries" && <EntriesScreen trip={currentTrip} expenses={expenses} total={metrics.total} dailyAverage={metrics.dailyAverage} categoryTotals={metrics.categoryTotals} onAdd={() => setModal({ type: "expense" })} onEdit={(expense) => setModal({ type: "expense", expense })} onDelete={(expense) => setModal({ type: "delete-expense", expense })} onStats={() => setView("stats")} />}
               {view === "stats" && <StatsScreen trip={currentTrip} total={metrics.total} dailyAverage={metrics.dailyAverage} activeDays={metrics.activeDays} categoryTotals={metrics.categoryTotals} participants={participants} expenses={expenses} splits={expenseSplits} transfers={transfers as Transfer[]} onSettle={(suggestion) => setModal({ type: "settlement", suggestion })} onDeleteTransfer={(transfer) => setModal({ type: "delete-transfer", transfer })} />}
-              {view === "search" && <SearchScreen trip={currentTrip} expenses={expenses} onEdit={(expense) => setModal({ type: "expense", expense })} onDelete={(expense) => setModal({ type: "delete-expense", expense })} />}
+              {view === "search" && <SearchScreen trip={currentTrip} expenses={expenses} participants={participants} onEdit={(expense) => setModal({ type: "expense", expense })} onDelete={(expense) => setModal({ type: "delete-expense", expense })} />}
               {view === "map" && <MapScreen trip={currentTrip} expenses={expenses} />}
-              {view === "settings" && <SettingsScreen trips={trips} currentTrip={currentTrip} rates={rates} theme={theme} onTheme={() => setTheme(theme === "light" ? "dark" : "light")} onAddTrip={() => setModal({ type: "trip" })} onEditTrip={(trip) => setModal({ type: "trip", trip })} onDeleteTrip={(trip) => setModal({ type: "delete-trip", trip })} onRate={(rate) => setModal({ type: "rate", rate })} onDeleteRate={(rate) => setModal({ type: "delete-rate", rate })} onExport={downloadBackup} onImport={() => importRef.current?.click()} onClear={() => setModal({ type: "clear" })} />}
+              {view === "settings" && <SettingsScreen trips={trips} currentTrip={currentTrip} rates={rates} theme={theme} onTheme={() => setTheme(theme === "light" ? "dark" : "light")} onAddTrip={() => setModal({ type: "trip" })} onEditTrip={(trip) => setModal({ type: "trip", trip })} onDeleteTrip={(trip) => setModal({ type: "delete-trip", trip })} onRate={(rate) => setModal({ type: "rate", rate })} onDeleteRate={(rate) => setModal({ type: "delete-rate", rate })} onExport={downloadBackup} onImport={() => importRef.current?.click()} onClear={() => setModal({ type: "clear" })} onShare={() => setModal({ type: "share" })} syncMode={sync.mode} onPasswordChanged={() => notify("Password changed.")} />}
             </motion.div>
           </AnimatePresence>
         </div>
+        <AnimatePresence>
+          {view === "entries" && !modal && (
+            <motion.button className="fab-add" onClick={() => setModal({ type: "expense" })} aria-label="Add expense" initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.6, opacity: 0 }} whileTap={{ scale: 0.92 }}>
+              <Plus size={22} strokeWidth={2.6} /><span>Add expense</span>
+            </motion.button>
+          )}
+        </AnimatePresence>
         <BottomNav active={view} onChange={setView} />
       </main>
 
       <input ref={importRef} className="sr-only" type="file" accept="application/json" onChange={uploadBackup} />
-      <Modal open={modal?.type === "expense"} onClose={() => setModal(null)} title={modal?.type === "expense" && modal.expense ? "Edit expense" : "Add an expense"} eyebrow="Trip entry" wide><ExpenseForm key={modal?.type === "expense" ? modal.expense?.id ?? "new" : "closed"} trip={currentTrip} participants={participants} expenseSplits={modal?.type === "expense" && modal.expense ? expenseSplits.filter((split) => split.expense_id === modal.expense!.id) : []} expense={modal?.type === "expense" ? modal.expense : undefined} onDone={() => setModal(null)} onCancel={() => setModal(null)} notify={notify} /></Modal>
+      <Modal open={modal?.type === "expense"} onClose={() => setModal(null)} title={modal?.type === "expense" && modal.expense ? "Edit expense" : "Add an expense"} eyebrow="Trip entry" wide><ExpenseForm key={modal?.type === "expense" ? modal.expense?.id ?? "new" : "closed"} trip={currentTrip} participants={participants} expenseSplits={modal?.type === "expense" && modal.expense ? expenseSplits.filter((split) => split.expense_id === modal.expense!.id) : []} expense={modal?.type === "expense" ? modal.expense : undefined} initialReceipt={modal?.type === "expense" ? modal.receipt : undefined} onDone={() => setModal(null)} onCancel={() => setModal(null)} notify={notify} /></Modal>
       <Modal open={modal?.type === "trip"} onClose={() => setModal(null)} title={modal?.type === "trip" && modal.trip ? "Edit trip" : "Plan a new trip"} eyebrow="Trip details"><TripForm key={modal?.type === "trip" ? modal.trip?.id ?? "new" : "closed"} trip={modal?.type === "trip" ? modal.trip : undefined} participants={modal?.type === "trip" && modal.trip ? allParticipants.filter((participant) => participant.trip_id === modal.trip!.id) : []} onDone={chooseTrip} onCancel={() => setModal(null)} notify={notify} /></Modal>
       <Modal open={modal?.type === "switch"} onClose={() => setModal(null)} title="Choose a trip" eyebrow="Your adventures"><TripSwitcher trips={trips} currentId={currentTrip.id} onChoose={chooseTrip} onAdd={() => setModal({ type: "trip" })} onEdit={(trip) => setModal({ type: "trip", trip })} onDelete={(trip) => setModal({ type: "delete-trip", trip })} /></Modal>
       <Modal open={modal?.type === "rate"} onClose={() => setModal(null)} title={modal?.type === "rate" && modal.rate ? "Edit exchange rate" : "Add exchange rate"} eyebrow="Manual conversion"><RateForm key={modal?.type === "rate" ? modal.rate?.id ?? "new" : "closed"} exchangeRate={modal?.type === "rate" ? modal.rate : undefined} onDone={() => setModal(null)} onCancel={() => setModal(null)} notify={notify} /></Modal>
@@ -188,7 +215,8 @@ export default function App() {
       <Modal open={modal?.type === "delete-rate"} onClose={() => setModal(null)} title="Delete exchange rate"><ConfirmDialog title="Delete this rate?" text="The saved conversion rate will be removed from this device." confirmLabel="Delete rate" onCancel={() => setModal(null)} onConfirm={() => modal?.type === "delete-rate" && confirmDeleteRate(modal.rate)} /></Modal>
       <Modal open={modal?.type === "delete-transfer"} onClose={() => setModal(null)} title="Delete settlement"><ConfirmDialog title="Delete this settlement?" text="This repayment record will be removed from your local balance sheet." confirmLabel="Delete settlement" onCancel={() => setModal(null)} onConfirm={() => modal?.type === "delete-transfer" && confirmDeleteTransfer(modal.transfer)} /></Modal>
       <Modal open={modal?.type === "settlement"} onClose={() => setModal(null)} title="Settle up" eyebrow="Record repayment">{modal?.type === "settlement" && <SettlementForm key={`${modal.suggestion.from.id}-${modal.suggestion.to.id}`} trip={currentTrip} suggestion={modal.suggestion} onDone={() => setModal(null)} onCancel={() => setModal(null)} notify={notify} />}</Modal>
-      <Modal open={modal?.type === "clear"} onClose={() => setModal(null)} title="Clear local data"><ConfirmDialog title="Clear everything?" text="All trips, expenses, and saved exchange rates will be permanently removed from this browser." confirmLabel="Clear all data" onCancel={() => setModal(null)} onConfirm={clearData} /></Modal>
+      <Modal open={modal?.type === "clear"} onClose={() => setModal(null)} title={shared ? "Clear shared data" : "Clear local data"}><ConfirmDialog title="Clear everything?" text={shared ? "All trips, expenses, bill photos and rates will be permanently deleted for everyone in this shared app, not just you." : "All trips, expenses, and saved exchange rates will be permanently removed from this browser."} confirmLabel={shared ? "Delete for everyone" : "Clear all data"} onCancel={() => setModal(null)} onConfirm={clearData} /></Modal>
+      <Modal open={modal?.type === "share"} onClose={() => setModal(null)} title="Send to your group" eyebrow={currentTrip.name} wide><ShareSheet trip={currentTrip} expenses={expenses} participants={participants} splits={expenseSplits} transfers={transfers as Transfer[]} notify={notify} /></Modal>
       <div className="toast-stack" aria-live="polite">{toasts.map((toast) => <motion.div key={toast.id} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className={toast.tone === "error" ? "error" : ""}>{toast.message}</motion.div>)}</div>
     </div>
   );

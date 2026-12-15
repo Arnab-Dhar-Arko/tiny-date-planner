@@ -63,3 +63,12 @@ export function expenseTimestamp(date: string, time: string) {
 export function clamp(value: number, min = 0, max = 100) {
   return Math.min(max, Math.max(min, value));
 }
+
+/** Reads a typed amount: accepts "12,50", "12.50", "1 200" and "1,200.50". NaN when empty or invalid. */
+export function parseAmount(value: string) {
+  let cleaned = value.replace(/[\s ']/g, "");
+  if (/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(cleaned)) cleaned = cleaned.replace(/,/g, "");
+  else cleaned = cleaned.replace(",", ".");
+  if (!/^\d*\.?\d+$|^\d+\.$/.test(cleaned)) return NaN;
+  return Number(cleaned);
+}

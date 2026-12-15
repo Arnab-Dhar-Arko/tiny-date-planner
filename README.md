@@ -1,4 +1,16 @@
-# Roam Budget
+# TravelTab
+
+Track travel spending, snap bills, split costs with your group and see who owes whom. Your account and data stay on your phone.
+
+- **Web / installable app:** `npm ci && npm run dev` (http://localhost:3000). Published to GitHub Pages by `.github/workflows/pages.yml`.
+- **Try it on your phone over Wi-Fi:** `npm run phone`, then scan the QR code it prints (phone and laptop on the same Wi-Fi; accept the security warning once).
+- **Android app (Play Store):** `npm run build:android && npx cap open android` — full guide in [PLAY_STORE.md](./PLAY_STORE.md).
+- **Store graphics and listing text:** `store/`
+- Privacy policy: `public/privacy.html` · Account deletion: `public/delete-account.html`
+
+---
+
+## Earlier prototype notes (Roam Budget)
 
 Production-oriented Travel Budget & Group Expense Tracker workspace.
 
