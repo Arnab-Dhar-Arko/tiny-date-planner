@@ -65,6 +65,18 @@ export default function App() {
   const shared = sync.mode === "shared";
   useEffect(() => { initializeDatabase().finally(() => { setReady(true); void startSharedSync(); }); }, []);
   useEffect(() => syncStore.onMessage((message, tone) => notify(message, tone)), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const [heroVisible, setHeroVisible] = useState(true);
+  useEffect(() => {
+    if (view !== "entries") return;
+    let observer: IntersectionObserver | undefined;
+    const timer = window.setTimeout(() => {
+      const hero = document.querySelector(".add-expense-hero");
+      if (!hero) { setHeroVisible(false); return; }
+      observer = new IntersectionObserver(([entry]) => setHeroVisible(entry.isIntersecting), { rootMargin: "-60px 0px -90px 0px" });
+      observer.observe(hero);
+    }, 250);
+    return () => { window.clearTimeout(timer); observer?.disconnect(); };
+  }, [view, ready, currentTrip?.id]);
   const backState = useRef({ modal, view });
   backState.current = { modal, view };
   useEffect(() => {
@@ -196,7 +208,7 @@ export default function App() {
           </AnimatePresence>
         </div>
         <AnimatePresence>
-          {view === "entries" && !modal && (
+          {view === "entries" && !modal && !heroVisible && (
             <motion.button className="fab-add" onClick={() => setModal({ type: "expense" })} aria-label="Add expense" initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.6, opacity: 0 }} whileTap={{ scale: 0.92 }}>
               <Plus size={22} strokeWidth={2.6} /><span>Add expense</span>
             </motion.button>

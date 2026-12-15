@@ -3,6 +3,7 @@ import { ArrowLeft, Delete, Eye, EyeOff, Lock, ShieldCheck, X } from "lucide-rea
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { Logo } from "../components/Logo";
 import { APP_NAME, POLICY, POLICY_UPDATED } from "../legal/policy";
+import { haptic } from "../native";
 import {
   attemptState, checkLegacyPin, checkPassword, checkPin, clearMisses, createAccount, EMAIL_RE, eraseDevice, loadLegacy, loadProfile,
   isSignedOut, passwordStrength, recordMiss, RELOCK_AFTER_MS, setPassword, setPin, setSignedOut, storageWorks, updateDetails, type Profile,
@@ -323,7 +324,7 @@ function PinPad({ title, subtitle, onComplete, onBack, footer, limited }: {
       const miss = recordMiss();
       setWaitUntil(miss.until); setNow(Date.now());
       setError(miss.until ? "Too many wrong tries. Wait a moment." : `Wrong PIN. ${5 - miss.count} tr${5 - miss.count === 1 ? "y" : "ies"} left before a short wait.`);
-      setPinValue(""); setShake((n) => n + 1);
+      setPinValue(""); setShake((n) => n + 1); void haptic("medium");
     } else if (result && result !== "ok") {
       setError(result); setPinValue(""); setShake((n) => n + 1);
     }

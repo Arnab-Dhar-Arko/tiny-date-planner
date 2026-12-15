@@ -8,6 +8,7 @@ import { equalSplit } from "../utils/group";
 import { ReceiptButtons } from "./ReceiptPicker";
 import { ReceiptViewer } from "./ReceiptViewer";
 import { useProfile } from "../lock/LockGate";
+import { haptic } from "../native";
 
 const num = parseAmount;
 
@@ -118,6 +119,7 @@ export function ExpenseForm({ trip, participants, expenseSplits = [], expense, i
       console.error(error);
       return notify(receipt ? "Couldn't save — the bill photo may be too large for this device's storage. Try removing it." : "Couldn't save this expense. Please try again.", "error");
     }
+    void haptic("success");
     notify(expense ? "Expense updated." : "Expense added.");
     onDone();
   }
