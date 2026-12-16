@@ -592,3 +592,46 @@ a.button.is-disabled { opacity: .5; }
 .receipt-field .split-heading > span { display: inline-flex; gap: 6px; align-items: center; white-space: nowrap; }
 .receipt-field .split-heading em { margin-left: 4px; }
 .lock-card > .logo { justify-self: center; }
+
+/* ---------- Phone polish ---------- */
+html { -webkit-text-size-adjust: 100%; }
+button, a, input, select, textarea, label, [role="tab"] { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+/* iPhone zooms into any field with text under 16px: keep every field at 16px on phones */
+@media (max-width: 600px) { input, select, textarea { font-size: 16px !important; } }
+/* Hover lifts stick after a tap on touch screens */
+@media (hover: none) {
+  .button:hover, .add-expense-hero:hover, .report-button:hover, .header-icon:hover, .profile-add:hover, .stats-tabs button:hover, .geo-pin:hover span { transform: none; }
+  .add-expense-hero:hover { box-shadow: 0 12px 28px color-mix(in srgb, var(--accent) 32%, transparent); }
+}
+.app-content { padding-bottom: calc(150px + env(safe-area-inset-bottom)); }
+@media (max-width: 600px) { .app-content { padding-bottom: calc(150px + env(safe-area-inset-bottom)); } }
+
+/* Bottom sheets: grab handle, swipe down to close, Save always visible */
+.sheet-grab { touch-action: none; }
+.sheet-handle { display: none; }
+@media (max-width: 600px) {
+  .modal-sheet { max-height: calc(100dvh - 24px - env(safe-area-inset-top)); overscroll-behavior: contain; }
+  .sheet-handle { display: block; width: 42px; height: 5px; margin: -6px auto 10px; background: var(--line); border-radius: 9px; }
+  .modal-sheet .form-stack > .form-actions, .modal-sheet .settlement-form > .form-actions {
+    position: sticky; bottom: calc(-1 * max(16px, env(safe-area-inset-bottom))); z-index: 3;
+    margin: 6px -16px calc(-1 * max(16px, env(safe-area-inset-bottom))); padding: 12px 16px max(14px, env(safe-area-inset-bottom));
+    background: color-mix(in srgb, var(--surface) 94%, transparent); border-top: 1px solid var(--line); backdrop-filter: blur(10px);
+  }
+  .modal-sheet .form-actions .button { flex: 1; min-height: 48px; }
+}
+
+/* Swipe left on an expense: Edit / Delete */
+.expense-card { display: block; background: transparent; border: 0; box-shadow: none; }
+.swipe-wrap { position: relative; overflow: hidden; border: 1px solid color-mix(in srgb, var(--line) 65%, transparent); border-radius: 16px; box-shadow: var(--shadow-card); background: var(--surface); }
+.expense-row { position: relative; z-index: 1; display: flex; align-items: stretch; min-width: 0; background: var(--surface); touch-action: pan-y; }
+.swipe-actions { position: absolute; inset: 0 0 0 auto; display: flex; width: 152px; }
+.swipe-actions button { display: grid; flex: 1; place-content: center; justify-items: center; gap: 3px; color: #fff; font-size: .75rem; font-weight: 750; }
+.swipe-edit { background: #4a63d9; }
+.swipe-delete { background: #d23b31; }
+.expense-actions { top: calc(100% - 4px); }
+.card-receipt img { pointer-events: none; }
+.swipe-tip { display: flex; gap: 8px; align-items: center; padding: 8px 6px 8px 12px; color: var(--ink); background: var(--accent-soft); border-radius: 12px; font-size: .8rem; }
+.swipe-tip svg:first-child { flex: none; color: var(--accent); }
+.swipe-tip span { flex: 1; }
+.swipe-tip button { display: grid; place-items: center; width: 36px; height: 36px; color: var(--muted); }
+.logged-out-card { justify-items: center; padding: 32px 24px; } .logged-out-card .lock-foot { justify-content: center; }
