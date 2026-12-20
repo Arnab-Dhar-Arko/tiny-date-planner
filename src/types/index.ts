@@ -75,7 +75,7 @@ export interface ExchangeRate {
   target_currency: string;
   rate: number;
   date: string;
-  source: "manual" | "mock";
+  source: "manual" | "mock" | "live";
   created_at: string;
 }
 

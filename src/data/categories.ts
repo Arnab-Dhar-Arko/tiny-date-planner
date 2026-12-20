@@ -18,4 +18,4 @@ export const categoryMeta: Record<Category, { label: string; shortLabel: string;
   shopping: { label: "Shopping", shortLabel: "Shopping", color: "#16a867", Icon: ShoppingBag },
 };
 
-export const currencies = ["USD", "EUR", "GBP", "JPY", "VND", "THB", "AUD", "CAD", "INR", "KRW"];
+export { SUPPORTED_CURRENCIES as currencies } from "../utils/rates";

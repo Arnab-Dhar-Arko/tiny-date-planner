@@ -1,7 +1,7 @@
 /** Single source for the privacy policy: shown in the app and published as privacy.html for the Play Store. */
 export const APP_NAME = "TravelTab";
 export const CONTACT_EMAIL = "arnab20.dhar@gmail.com";
-export const POLICY_UPDATED = "15 December 2026";
+export const POLICY_UPDATED = "20 December 2026";
 
 export const POLICY: { heading: string; body: string[] }[] = [
   { heading: "The short version", body: [
@@ -13,7 +13,8 @@ export const POLICY: { heading: string; body: string[] }[] = [
     "Settings such as dark mode are stored on this phone.",
   ] },
   { heading: "What leaves your phone", body: [
-    "Nothing, unless you choose to send it. When you use Share, Email the trip, or save a PDF, spreadsheet or backup, the file goes to the app or person you pick, and that app's own privacy policy applies.",
+    "Your trips and account never leave your phone unless you choose to send them. When you use Share, Email the trip, or save a PDF, spreadsheet or backup, the file goes to the app or person you pick, and that app's own privacy policy applies.",
+    "Exchange rates: when you add an expense in another currency, TravelTab asks the free Frankfurter service (frankfurter.dev, which publishes European Central Bank and other central bank reference rates) for the rate between the two currencies on that date. Only the two currency codes and the date are sent, never your name, email, amounts or trips. Like any website, the service can see your device's internet address when it answers.",
     "TravelTab does not use analytics, advertising IDs, crash reporters or any third-party tracking.",
   ] },
   { heading: "Camera and photos", body: [

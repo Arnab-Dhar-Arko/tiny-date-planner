@@ -1,5 +1,6 @@
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { Plus, Sparkles } from "lucide-react";
+import { LogOut, Plus, Sparkles, Upload } from "lucide-react";
+import { useProfile } from "./lock/LockGate";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { BottomNav } from "./components/BottomNav";
@@ -61,6 +62,7 @@ export default function App() {
   const expenseIds = new Set(expenses.map((expense) => expense.id));
   const expenseSplits: ExpenseSplit[] = allSplits.filter((split) => expenseIds.has(split.expense_id));
 
+  const account = useProfile();
   const sync = useSyncState();
   const shared = sync.mode === "shared";
   useEffect(() => { initializeDatabase().finally(() => { setReady(true); void startSharedSync(); }); }, []);
@@ -184,8 +186,17 @@ export default function App() {
     return (
       <main className="welcome-screen">
         <div className="brand-mark"><Logo size={40} /><strong>TravelTab</strong></div>
-        <section><p className="eyebrow">Local-first travel finance</p><h1>Your next adventure<br /><em>starts here.</em></h1><p>Create a trip to begin tracking expenses privately on this device.</p><button className="button primary" onClick={() => setModal({ type: "trip" })}><Plus size={17} /> Create your first trip</button></section>
+        <section>
+          <p className="eyebrow">{account.profile ? `Welcome, ${account.profile.name}` : "Travel expenses, split fairly"}</p>
+          <h1>Your next adventure<br /><em>starts here.</em></h1>
+          <p>Create a trip to start tracking what you spend. Everything stays private on this phone.</p>
+          <button className="button primary" onClick={() => setModal({ type: "trip" })}><Plus size={17} /> Create your first trip</button>
+          <button className="button secondary" onClick={() => importRef.current?.click()}><Upload size={16} /> Restore from a backup</button>
+        </section>
+        {account.profile && <button className="text-button welcome-logout" onClick={account.logout}><LogOut size={15} /> Log out</button>}
+        <input ref={importRef} className="sr-only" type="file" accept="application/json,.json" onChange={uploadBackup} />
         <Modal open={modal?.type === "trip"} onClose={() => setModal(null)} title="Create your first trip" eyebrow="New adventure"><TripForm onDone={chooseTrip} onCancel={() => setModal(null)} notify={notify} /></Modal>
+        <div className="toast-stack" aria-live="polite">{toasts.map((toast) => <motion.div key={toast.id} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className={toast.tone === "error" ? "error" : ""}>{toast.message}</motion.div>)}</div>
       </main>
     );
   }
@@ -217,7 +228,7 @@ export default function App() {
         <BottomNav active={view} onChange={setView} />
       </main>
 
-      <input ref={importRef} className="sr-only" type="file" accept="application/json" onChange={uploadBackup} />
+      <input ref={importRef} className="sr-only" type="file" accept="application/json,.json" onChange={uploadBackup} />
       <Modal open={modal?.type === "expense"} onClose={() => setModal(null)} title={modal?.type === "expense" && modal.expense ? "Edit expense" : "Add an expense"} eyebrow="Trip entry" wide><ExpenseForm key={modal?.type === "expense" ? modal.expense?.id ?? "new" : "closed"} trip={currentTrip} participants={participants} expenseSplits={modal?.type === "expense" && modal.expense ? expenseSplits.filter((split) => split.expense_id === modal.expense!.id) : []} expense={modal?.type === "expense" ? modal.expense : undefined} initialReceipt={modal?.type === "expense" ? modal.receipt : undefined} onDone={() => setModal(null)} onCancel={() => setModal(null)} notify={notify} /></Modal>
       <Modal open={modal?.type === "trip"} onClose={() => setModal(null)} title={modal?.type === "trip" && modal.trip ? "Edit trip" : "Plan a new trip"} eyebrow="Trip details"><TripForm key={modal?.type === "trip" ? modal.trip?.id ?? "new" : "closed"} trip={modal?.type === "trip" ? modal.trip : undefined} participants={modal?.type === "trip" && modal.trip ? allParticipants.filter((participant) => participant.trip_id === modal.trip!.id) : []} onDone={chooseTrip} onCancel={() => setModal(null)} notify={notify} /></Modal>
       <Modal open={modal?.type === "switch"} onClose={() => setModal(null)} title="Choose a trip" eyebrow="Your adventures"><TripSwitcher trips={trips} currentId={currentTrip.id} onChoose={chooseTrip} onAdd={() => setModal({ type: "trip" })} onEdit={(trip) => setModal({ type: "trip", trip })} onDelete={(trip) => setModal({ type: "delete-trip", trip })} /></Modal>

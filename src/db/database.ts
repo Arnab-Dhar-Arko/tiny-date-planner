@@ -71,17 +71,6 @@ export async function deleteTripWithGroupData(tripId: string) {
   });
 }
 
-export async function getMockRate(base: string, target: string, date = new Date().toISOString().slice(0, 10)) {
-  if (base === target) return 1;
-  const cached = await db.exchangeRates.where("[base_currency+target_currency+date]").equals([base, target, date]).first();
-  if (cached) return cached.rate;
-  const usdValue: Record<string, number> = { USD: 1, EUR: 1.08, GBP: 1.27, JPY: 0.0065, VND: 0.000039, THB: 0.0275, AUD: 0.65, CAD: 0.73, INR: 0.012, KRW: 0.00073 };
-  if (!usdValue[base] || !usdValue[target]) return null;
-  const rate = Number((usdValue[base] / usdValue[target]).toPrecision(7));
-  await db.exchangeRates.add({ id: crypto.randomUUID(), base_currency: base, target_currency: target, rate, date, source: "mock", created_at: new Date().toISOString() });
-  return rate;
-}
-
 export async function exportBackup(): Promise<BackupData> {
   return {
     version: 2,

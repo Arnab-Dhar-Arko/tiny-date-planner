@@ -13,7 +13,8 @@ TravelTab is the shared tab for every trip. Log what you spend in any currency, 
 
 TRACK EVERY EXPENSE
 • Add an expense in seconds: title, amount, category, who paid
-• Any currency, converted to your home currency
+• Swipe an expense to edit or delete it
+• 48 currencies, with up-to-date central bank exchange rates (works offline too)
 • Snap the bill with your camera or pick it from your gallery
 • Daily average and budget progress at a glance
 
@@ -31,7 +32,7 @@ SEE WHERE IT WENT
 SHARE WHEN YOU WANT
 • Email your group a trip page or PDF statement with every expense and bill photo
 • Export a spreadsheet for Excel or Google Sheets
-• Back up and restore your data
+• Back up your data and restore it on a new phone
 
 PRIVATE BY DESIGN
 • Your account, trips and photos are stored only on your phone

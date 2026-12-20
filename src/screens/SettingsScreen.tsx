@@ -97,7 +97,7 @@ export function SettingsScreen({ trips, currentTrip, rates, theme, onTheme, onAd
       <section className="settings-section">
         <div className="section-heading"><div><p className="eyebrow">Local conversion</p><h2>Exchange rates</h2></div><button className="button secondary small" onClick={() => onRate()}><RefreshCw size={15} /> Add rate</button></div>
         <div className="rate-list">
-          {rates.slice(0, 5).map((rate) => <div key={rate.id}><span>{rate.base_currency} to {rate.target_currency}</span><strong>{rate.rate}</strong><small>{rate.source} · {rate.date}</small><aside><button onClick={() => onRate(rate)} aria-label={`Edit ${rate.base_currency} to ${rate.target_currency} rate`}><Pencil size={13} /></button><button onClick={() => onDeleteRate(rate)} aria-label={`Delete ${rate.base_currency} to ${rate.target_currency} rate`}><Trash2 size={13} /></button></aside></div>)}
+          {rates.slice(0, 5).map((rate) => <div key={rate.id}><span>{rate.base_currency} to {rate.target_currency}</span><strong>{rate.rate}</strong><small>{rate.source === "live" ? "Central bank" : rate.source === "manual" ? "Entered by you" : "Approximate"} · {rate.date}</small><aside><button onClick={() => onRate(rate)} aria-label={`Edit ${rate.base_currency} to ${rate.target_currency} rate`}><Pencil size={13} /></button><button onClick={() => onDeleteRate(rate)} aria-label={`Delete ${rate.base_currency} to ${rate.target_currency} rate`}><Trash2 size={13} /></button></aside></div>)}
           {!rates.length && <p className="muted">Rates you fetch or add will appear here.</p>}
         </div>
       </section>

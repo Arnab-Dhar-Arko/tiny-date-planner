@@ -83,6 +83,8 @@ TravelTab keeps everything on the device and sends nothing to a server, so under
 - (If Play Console still asks:) Is all data encrypted in transit? *Not applicable — no data is transmitted.*
 - Do you provide a way for users to request that their data is deleted? **Yes** (in-app and by uninstalling)
 
+Exchange rates: the app asks api.frankfurter.dev for the rate between two currencies (only the currency codes and date are sent, over HTTPS). That is not user data, and the app doesn't collect or use the internet address that any web request carries, so it doesn't change the answers above.
+
 Why "No" is correct: Google counts data as *collected* only when it is sent off the device. TravelTab's name, email, photos and trips stay on the phone; when a user chooses to email or share a file, that is the user's own action through another app.
 
 ## 6. Testing before you can go public (new personal accounts)
