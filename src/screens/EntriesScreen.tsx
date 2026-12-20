@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowUpRight, ChevronRight, Plus } from "lucide-react";
+import { ArrowUpRight, ChevronRight, Hand, Plus, X } from "lucide-react";
+import { useState } from "react";
 import { useProfile } from "../lock/LockGate";
 import { DonutChart } from "../components/DonutChart";
 import { EmptyState } from "../components/EmptyState";
@@ -21,6 +22,8 @@ export function EntriesScreen({ trip, expenses, total, dailyAverage, categoryTot
 }) {
   const groups = groupExpenses(expenses);
   const { profile } = useProfile();
+  const [showTip, setShowTip] = useState(() => { try { return localStorage.getItem("traveltab-swipe-tip") !== "seen"; } catch { return false; } });
+  const hideTip = () => { setShowTip(false); try { localStorage.setItem("traveltab-swipe-tip", "seen"); } catch { /* ignore */ } };
   return (
     <motion.div className="screen entries-screen" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
       <div className="hero-copy">
@@ -36,6 +39,9 @@ export function EntriesScreen({ trip, expenses, total, dailyAverage, categoryTot
       <div className="section-heading">
         <div><p className="eyebrow">Recent activity</p><h2>Your entries</h2></div>
       </div>
+      {showTip && expenses.length > 0 && (
+        <div className="swipe-tip" role="note"><Hand size={16} /><span>Tip: swipe an expense to the left to edit or delete it.</span><button onClick={hideTip} aria-label="Hide tip"><X size={16} /></button></div>
+      )}
       {expenses.length === 0 ? <EmptyState title="No expenses yet" text="Add your first entry and the dashboard will come to life." /> : (
         <div className="expense-groups">
           {Object.entries(groups).map(([label, group]) => (

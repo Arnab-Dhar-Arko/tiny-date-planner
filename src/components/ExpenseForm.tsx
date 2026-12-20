@@ -1,13 +1,15 @@
 import { Maximize2, ReceiptText, RefreshCw, Trash2, UserRound, Users } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { currencies, categoryMeta } from "../data/categories";
-import { getMockRate, saveExpenseWithSplits } from "../db/database";
+import { saveExpenseWithSplits } from "../db/database";
+import { getRate, type RateSource } from "../utils/rates";
 import { categories, type Category, type Expense, type ExpenseSplit, type Participant, type SplitType, type Trip } from "../types";
 import { dateInputValue, expenseTimestamp, money, parseAmount, timeInputValue } from "../utils/format";
 import { equalSplit } from "../utils/group";
 import { ReceiptButtons } from "./ReceiptPicker";
 import { ReceiptViewer } from "./ReceiptViewer";
 import { useProfile } from "../lock/LockGate";
+import { haptic } from "../native";
 
 const num = parseAmount;
 
@@ -32,6 +34,7 @@ export function ExpenseForm({ trip, participants, expenseSplits = [], expense, i
   const [location, setLocation] = useState(expense?.location ?? "");
   const [notes, setNotes] = useState(expense?.notes ?? "");
   const [loadingRate, setLoadingRate] = useState(false);
+  const [rateSource, setRateSource] = useState<RateSource | "typed" | null>(expense ? "saved" : null);
   const [receipt, setReceipt] = useState(expense?.receipt_image ?? initialReceipt ?? "");
   const [viewReceipt, setViewReceipt] = useState(false);
   const { profile } = useProfile();
@@ -60,8 +63,12 @@ export function ExpenseForm({ trip, participants, expenseSplits = [], expense, i
     if (localCurrency === trip.home_currency) { setRate("1"); return; }
     if (expense && expense.local_currency === localCurrency) return;
     let cancelled = false;
-    setRate("");
-    getMockRate(localCurrency, trip.home_currency, date).then((fetched) => { if (!cancelled && fetched) setRate(String(fetched)); });
+    setRate(""); setRateSource(null); setLoadingRate(true);
+    getRate(localCurrency, trip.home_currency, date).then((result) => {
+      if (cancelled) return;
+      setLoadingRate(false);
+      if (result) { setRate(String(result.rate)); setRateSource(result.source); }
+    });
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [localCurrency, trip.home_currency]);
@@ -75,14 +82,21 @@ export function ExpenseForm({ trip, participants, expenseSplits = [], expense, i
   }, [amountHome, customSplits, participants, splitType]);
 
   const rateHint = useMemo(() => `1 ${localCurrency} = ${rate || "—"} ${trip.home_currency}`, [localCurrency, rate, trip.home_currency]);
+  const rateNote = loadingRate ? "Getting today's rate…"
+    : rateSource === "live" ? "Central bank reference rate"
+    : rateSource === "approx" ? "Approximate (offline): check your receipt or bank"
+    : rateSource === "typed" ? "Your rate"
+    : rateSource === "saved" ? "Saved rate"
+    : localCurrency === trip.home_currency ? "Same currency" : "Enter the rate";
 
   async function fetchRate() {
     setLoadingRate(true);
-    const fetched = await getMockRate(localCurrency, trip.home_currency, date);
+    const result = await getRate(localCurrency, trip.home_currency, date, { refresh: true });
     setLoadingRate(false);
-    if (!fetched) return notify("No cached mock rate for this pair. Enter one manually.", "error");
-    setRate(String(fetched));
-    notify("Daily mock rate loaded.");
+    if (!result) return notify("Couldn't get a rate for this currency. Enter it yourself.", "error");
+    setRate(String(result.rate));
+    setRateSource(result.source);
+    notify(result.source === "live" ? "Up-to-date rate loaded." : "You're offline, so an approximate rate was filled in. Check it against your receipt.", result.source === "live" ? "success" : "error");
   }
 
   async function submit(event: React.FormEvent) {
@@ -118,6 +132,7 @@ export function ExpenseForm({ trip, participants, expenseSplits = [], expense, i
       console.error(error);
       return notify(receipt ? "Couldn't save — the bill photo may be too large for this device's storage. Try removing it." : "Couldn't save this expense. Please try again.", "error");
     }
+    void haptic("success");
     notify(expense ? "Expense updated." : "Expense added.");
     onDone();
   }
@@ -142,8 +157,8 @@ export function ExpenseForm({ trip, participants, expenseSplits = [], expense, i
       <div className="form-grid">
         <label className="field"><span>Local amount</span><input type="text" inputMode="decimal" autoComplete="off" value={amountLocal} onChange={(event) => setAmountLocal(event.target.value)} placeholder="0.00" /></label>
         <label className="field"><span>Local currency</span><select value={localCurrency} onChange={(event) => setLocalCurrency(event.target.value)}>{currencies.map((item) => <option key={item}>{item}</option>)}</select></label>
-        <label className="field"><span>Exchange rate</span><input type="text" inputMode="decimal" autoComplete="off" value={rate} onChange={(event) => setRate(event.target.value)} placeholder="0.00" /></label>
-        <div className="rate-card"><span>{rateHint}</span><button type="button" onClick={fetchRate} disabled={loadingRate || localCurrency === trip.home_currency}><RefreshCw size={14} className={loadingRate ? "spin" : ""} /> Mock rate</button></div>
+        <label className="field"><span>Exchange rate</span><input type="text" inputMode="decimal" autoComplete="off" value={rate} onChange={(event) => { setRate(event.target.value); setRateSource("typed"); }} placeholder="0.00" /></label>
+        <div className="rate-card"><span>{rateHint}</span><button type="button" onClick={fetchRate} disabled={loadingRate || localCurrency === trip.home_currency}><RefreshCw size={14} className={loadingRate ? "spin" : ""} /> Update rate</button><small className={`rate-source ${rateSource === "approx" ? "warn" : ""}`}>{rateNote}</small></div>
       </div>
       <div className="conversion-preview"><span>Converted amount</span><strong>{money(Number.isFinite(amountHome) ? amountHome : 0, trip.home_currency)}</strong></div>
       {isGroup && (
