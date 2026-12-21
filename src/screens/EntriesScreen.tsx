@@ -9,9 +9,10 @@ import { KpiCards } from "../components/KpiCards";
 import type { Category, Expense, Trip } from "../types";
 import { groupExpenses, money } from "../utils/format";
 
-export function EntriesScreen({ trip, expenses, total, dailyAverage, categoryTotals, onAdd, onEdit, onDelete, onStats }: {
+export function EntriesScreen({ trip, expenses, shareNotes = {}, total, dailyAverage, categoryTotals, onAdd, onEdit, onDelete, onStats }: {
   trip: Trip;
   expenses: Expense[];
+  shareNotes?: Record<string, string>;
   total: number;
   dailyAverage: number;
   categoryTotals: Record<Category, number>;
@@ -47,7 +48,7 @@ export function EntriesScreen({ trip, expenses, total, dailyAverage, categoryTot
           {Object.entries(groups).map(([label, group]) => (
             <section key={label} className="expense-group">
               <div className="group-title"><h3>{label}</h3><span>{money(group.reduce((sum, item) => sum + item.amount_home, 0), trip.home_currency)}</span></div>
-              <AnimatePresence>{group.map((expense) => <ExpenseCard key={expense.id} expense={expense} trip={trip} onEdit={() => onEdit(expense)} onDelete={() => onDelete(expense)} />)}</AnimatePresence>
+              <AnimatePresence>{group.map((expense) => <ExpenseCard key={expense.id} expense={expense} trip={trip} shareNote={shareNotes[expense.id]} onEdit={() => onEdit(expense)} onDelete={() => onDelete(expense)} />)}</AnimatePresence>
             </section>
           ))}
         </div>

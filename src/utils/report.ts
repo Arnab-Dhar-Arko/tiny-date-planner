@@ -15,6 +15,8 @@ export interface TripReport {
   balances: ParticipantBalance[];
   settlements: SettlementSuggestion[];
   payer: (expense: Expense) => string;
+  /** names of people who did not share this bill */
+  leftOut: (expense: Expense) => string;
   generatedAt: Date;
 }
 
@@ -36,6 +38,13 @@ export function buildReport(trip: Trip, expenses: Expense[], participants: Parti
     trip, expenses: sorted, participants, splits, total, days, dailyAverage: total / days, byCategory,
     balances, settlements: isGroup ? simplifyDebts(balances) : [],
     payer: (e) => (e.paid_by_participant_id && names.get(e.paid_by_participant_id)) || e.paid_by_name || "",
+    leftOut: (e) => {
+      if (!isGroup || participants.length < 2) return "";
+      const ids = new Set(splits.filter((s) => s.expense_id === e.id && s.amount_owed > 0).map((s) => s.participant_id));
+      if (!ids.size) return "";
+      const out = participants.filter((p) => !ids.has(p.id)).map((p) => p.name);
+      return out.length && out.length < participants.length ? `not for ${out.join(", ")}` : "";
+    },
     generatedAt: new Date(),
   };
 }
@@ -129,7 +138,7 @@ export async function tripPdf(r: TripReport): Promise<Blob> {
   }
   heading(`All expenses (${r.expenses.length})`);
   table(["Date", "Expense", "Category", "Paid by", "Place", "Local", cur],
-    r.expenses.map((e) => [day(e.timestamp), e.title + (e.receipt_image ? " *" : ""), categoryMeta[e.category].shortLabel, r.payer(e), e.location ?? "", e.local_currency !== cur ? `${e.amount_local} ${e.local_currency}` : "", m(e.amount_home)]).concat([["", "Total", "", "", "", "", m(r.total)]]),
+    r.expenses.map((e) => [day(e.timestamp), e.title + (r.leftOut(e) ? ` (${r.leftOut(e)})` : "") + (e.receipt_image ? " *" : ""), categoryMeta[e.category].shortLabel, r.payer(e), e.location ?? "", e.local_currency !== cur ? `${e.amount_local} ${e.local_currency}` : "", m(e.amount_home)]).concat([["", "Total", "", "", "", "", m(r.total)]]),
     { columnStyles: { 5: { halign: "right" }, 6: { halign: "right", fontStyle: "bold" } }, didParseCell: (data: { row: { index: number }; cell: { styles: { fontStyle: string; fillColor: number[] } } }) => { if (data.row.index === r.expenses.length) { data.cell.styles.fontStyle = "bold"; data.cell.styles.fillColor = [236, 233, 243]; } } });
 
   const withPhotos = r.expenses.filter((e) => e.receipt_image);
@@ -180,7 +189,7 @@ export function tripPageHtml(r: TripReport) {
     <div class="cat"><span>${esc(c.label)}</span><i><em style="width:${(c.share * 100).toFixed(1)}%;background:${categoryMeta[c.category].color}"></em></i><strong>${m(c.total)}</strong></div>`).join("")}
   </section>` : "";
   const list = r.expenses.length ? r.expenses.slice().reverse().map((e) => {
-    const extra = [r.payer(e) && `paid by ${r.payer(e)}`, e.location, categoryMeta[e.category].label].filter(Boolean).map(esc).join(" · ");
+    const extra = [r.payer(e) && `paid by ${r.payer(e)}`, r.leftOut(e), e.location, categoryMeta[e.category].label].filter(Boolean).map(esc).join(" · ");
     const local = e.local_currency !== cur ? `<small>${esc(localMoney(e.amount_local, e.local_currency))}</small>` : "";
     const photo = e.receipt_image && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(e.receipt_image) ? `<details><summary>Bill photo</summary><img src="${e.receipt_image}" alt="Bill for ${esc(e.title)}"></details>` : "";
     return `

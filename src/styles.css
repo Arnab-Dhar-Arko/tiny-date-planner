@@ -638,3 +638,15 @@ button, a, input, select, textarea, label, [role="tab"] { -webkit-tap-highlight-
 .rate-source { display: block; margin-top: 4px; color: var(--muted); font-size: .75rem; }
 .rate-source.warn { color: #b26a00; font-weight: 700; }
 .welcome-screen section .button { width: 100%; max-width: 320px; } .welcome-screen section { display: grid; gap: 12px; justify-items: start; } .welcome-logout { margin-top: 18px; }
+
+/* Split between: who shares this bill */
+.share-picker { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: 7px; }
+.share-picker legend { padding: 0; margin-bottom: 7px; font-size: 0.82rem; font-weight: 700; }
+.share-picker legend em { display: block; font-style: normal; font-weight: 500; color: var(--muted); font-size: 0.76rem; margin-top: 2px; }
+.share-picker > div { display: flex; flex-wrap: wrap; gap: 7px; }
+.share-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 13px; border-radius: 999px; border: 1.5px solid var(--line); background: var(--surface); color: var(--muted); font: inherit; font-size: 0.86rem; font-weight: 600; cursor: pointer; text-decoration: line-through; max-width: 100%; }
+.share-chip.on { text-decoration: none; color: var(--ink); border-color: var(--accent); background: var(--accent-soft); }
+.share-chip.on svg { color: var(--accent); }
+.share-chip svg { flex: none; }
+.share-note { color: var(--muted); font-size: 0.78rem; }
+.expense-card .share-tag, .share-tag { display: inline-block; width: fit-content; justify-self: start; align-self: flex-start; margin-top: 3px; padding: 1px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: 0.72rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }

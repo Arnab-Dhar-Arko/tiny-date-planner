@@ -1,4 +1,4 @@
-import { Maximize2, ReceiptText, RefreshCw, Trash2, UserRound, Users } from "lucide-react";
+import { Check, Maximize2, ReceiptText, RefreshCw, Trash2, UserRound, Users, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { currencies, categoryMeta } from "../data/categories";
 import { saveExpenseWithSplits } from "../db/database";
@@ -42,11 +42,23 @@ export function ExpenseForm({ trip, participants, expenseSplits = [], expense, i
   const [paidBy, setPaidBy] = useState(expense?.paid_by_participant_id ?? participants[0]?.id ?? "");
   const [splitType, setSplitType] = useState<SplitType>(expense?.split_type ?? "equal");
   const [customSplits, setCustomSplits] = useState<Record<string, string>>(() => Object.fromEntries(expenseSplits.map((split) => [split.participant_id, String(expense?.split_type === "percentage" && expense.amount_home ? Number(((split.amount_owed / expense.amount_home) * 100).toFixed(2)) : split.amount_owed)])));
+  const [sharing, setSharing] = useState<string[]>(() => {
+    const ids = new Set(participants.map((participant) => participant.id));
+    const fromSplits = expenseSplits.filter((split) => split.amount_owed > 0 && ids.has(split.participant_id)).map((split) => split.participant_id);
+    return fromSplits.length ? fromSplits : participants.map((participant) => participant.id);
+  });
+  const sharers = participants.filter((participant) => sharing.includes(participant.id));
+  const leftOut = participants.filter((participant) => !sharing.includes(participant.id));
+  const [customKind, setCustomKind] = useState<SplitType | null>(expense?.split_type && expense.split_type !== "equal" ? expense.split_type : null);
+  function chooseSplitType(type: SplitType) {
+    setSplitType(type);
+    if (type !== "equal" && type !== customKind) { setCustomSplits({}); setCustomKind(type); }
+  }
   const [saving, setSaving] = useState(false);
   const [triedSubmit, setTriedSubmit] = useState(false);
   const amountHome = num(amountLocal) * num(rate);
   const isGroup = Boolean(trip.is_group && participants.length);
-  const customTotal = participants.reduce((sum, participant) => sum + (num(customSplits[participant.id] ?? "") || 0), 0);
+  const customTotal = sharers.reduce((sum, participant) => sum + (num(customSplits[participant.id] ?? "") || 0), 0);
   const expectedCustomTotal = splitType === "percentage" ? 100 : amountHome;
   const customValid = splitType === "equal" || Math.abs(customTotal - expectedCustomTotal) < 0.01;
   const problems = [
@@ -55,6 +67,7 @@ export function ExpenseForm({ trip, participants, expenseSplits = [], expense, i
     !(num(rate) > 0) && `enter the exchange rate for ${localCurrency}`,
     !date && "pick a date",
     isGroup && !paidBy && "choose who paid",
+    isGroup && !sharers.length && "tick at least one person in \"Split between\"",
     isGroup && !customValid && `make the split add up to ${splitType === "percentage" ? "100%" : money(amountHome || 0, trip.home_currency)}`,
   ].filter(Boolean) as string[];
   const valid = problems.length === 0;
@@ -75,11 +88,17 @@ export function ExpenseForm({ trip, participants, expenseSplits = [], expense, i
 
   useEffect(() => {
     if (splitType === "equal") return;
-    if (!Object.keys(customSplits).length && participants.length) {
-      const equal = splitType === "percentage" ? 100 / participants.length : amountHome / participants.length;
-      setCustomSplits(Object.fromEntries(participants.map((participant) => [participant.id, String(Number(equal.toFixed(2)))])));
+    if (!Object.keys(customSplits).length && sharers.length) {
+      const equal = splitType === "percentage" ? 100 / sharers.length : amountHome / sharers.length;
+      setCustomSplits(Object.fromEntries(sharers.map((participant) => [participant.id, String(Number(equal.toFixed(2)))])));
     }
-  }, [amountHome, customSplits, participants, splitType]);
+  }, [amountHome, customSplits, sharers, splitType]);
+
+  function toggleSharing(id: string) {
+    setSharing((items) => items.includes(id) ? items.filter((item) => item !== id) : [...items, id]);
+    setCustomSplits({});
+    void haptic("light");
+  }
 
   const rateHint = useMemo(() => `1 ${localCurrency} = ${rate || "—"} ${trip.home_currency}`, [localCurrency, rate, trip.home_currency]);
   const rateNote = loadingRate ? "Getting today's rate…"
@@ -117,10 +136,10 @@ export function ExpenseForm({ trip, participants, expenseSplits = [], expense, i
       split_type: isGroup ? splitType : undefined, created_at: expense?.created_at ?? now, updated_at: now,
     };
     let splits: ExpenseSplit[] = [];
-    if (isGroup && splitType === "equal") splits = equalSplit(data.amount_home, participants);
-    if (isGroup && splitType === "exact") splits = participants.map((participant) => ({ id: crypto.randomUUID(), expense_id: data.id, participant_id: participant.id, amount_owed: num(customSplits[participant.id] ?? "") || 0 }));
+    if (isGroup && splitType === "equal") splits = equalSplit(data.amount_home, sharers);
+    if (isGroup && splitType === "exact") splits = sharers.map((participant) => ({ id: crypto.randomUUID(), expense_id: data.id, participant_id: participant.id, amount_owed: num(customSplits[participant.id] ?? "") || 0 }));
     if (isGroup && splitType === "percentage") {
-      splits = participants.map((participant) => ({ id: crypto.randomUUID(), expense_id: data.id, participant_id: participant.id, amount_owed: Number((((num(customSplits[participant.id] ?? "") || 0) / 100) * data.amount_home).toFixed(2)) }));
+      splits = sharers.map((participant) => ({ id: crypto.randomUUID(), expense_id: data.id, participant_id: participant.id, amount_owed: Number((((num(customSplits[participant.id] ?? "") || 0) / 100) * data.amount_home).toFixed(2)) }));
       const roundedDifference = Number((data.amount_home - splits.reduce((sum, split) => sum + split.amount_owed, 0)).toFixed(2));
       if (splits.length) splits[splits.length - 1].amount_owed = Number((splits[splits.length - 1].amount_owed + roundedDifference).toFixed(2));
     }
@@ -163,16 +182,24 @@ export function ExpenseForm({ trip, participants, expenseSplits = [], expense, i
       <div className="conversion-preview"><span>Converted amount</span><strong>{money(Number.isFinite(amountHome) ? amountHome : 0, trip.home_currency)}</strong></div>
       {isGroup && (
         <section className="split-editor">
-          <div className="split-heading"><span><Users size={16} /> Group split</span><small>{participants.length} people</small></div>
+          <div className="split-heading"><span><Users size={16} /> Group split</span><small>{sharers.length === participants.length ? `${participants.length} people` : `${sharers.length} of ${participants.length} people`}</small></div>
           <label className="field full"><span>Paid by</span><select value={paidBy} onChange={(event) => setPaidBy(event.target.value)}>{participants.map((participant) => <option value={participant.id} key={participant.id}>{participant.name}</option>)}</select></label>
+          <fieldset className="share-picker">
+            <legend>Split between <em>untick anyone who didn't share this bill</em></legend>
+            <div>{participants.map((participant) => {
+              const on = sharing.includes(participant.id);
+              return <button type="button" key={participant.id} className={on ? "share-chip on" : "share-chip"} aria-pressed={on} onClick={() => toggleSharing(participant.id)}>{on ? <Check size={14} /> : <X size={14} />}{participant.name}</button>;
+            })}</div>
+            {leftOut.length > 0 && <small className="share-note">{leftOut.map((participant) => participant.name).join(", ")} {leftOut.length === 1 ? "doesn't" : "don't"} pay for this one.</small>}
+          </fieldset>
           <div className="segmented-control" role="group" aria-label="Split type">
-            <button type="button" className={splitType === "equal" ? "active" : ""} onClick={() => setSplitType("equal")}>Equally</button>
-            <button type="button" className={splitType === "exact" ? "active" : ""} onClick={() => setSplitType("exact")}>Exact</button>
-            <button type="button" className={splitType === "percentage" ? "active" : ""} onClick={() => setSplitType("percentage")}>Percent</button>
+            <button type="button" className={splitType === "equal" ? "active" : ""} onClick={() => chooseSplitType("equal")}>Equally</button>
+            <button type="button" className={splitType === "exact" ? "active" : ""} onClick={() => chooseSplitType("exact")}>Exact</button>
+            <button type="button" className={splitType === "percentage" ? "active" : ""} onClick={() => chooseSplitType("percentage")}>Percent</button>
           </div>
-          {splitType === "equal" ? <p className="equal-split-note">Each person owes about {money(amountHome / participants.length || 0, trip.home_currency)}.</p> : (
+          {splitType === "equal" ? <p className="equal-split-note">{sharers.length ? `Each of the ${sharers.length} ${sharers.length === 1 ? "person" : "people"} owes about ${money(amountHome / sharers.length || 0, trip.home_currency)}.` : "Tick at least one person above."}</p> : (
             <div className="custom-splits">
-              {participants.map((participant) => <label key={participant.id}><span className="person-avatar">{participant.name.slice(0, 1).toUpperCase()}</span><strong>{participant.name}</strong><div>{splitType === "exact" && <i>{trip.home_currency}</i>}<input type="text" inputMode="decimal" autoComplete="off" value={customSplits[participant.id] ?? ""} onChange={(event) => setCustomSplits((items) => ({ ...items, [participant.id]: event.target.value }))} aria-label={`${participant.name} ${splitType === "exact" ? "amount" : "percentage"}`} />{splitType === "percentage" && <i>%</i>}</div></label>)}
+              {sharers.map((participant) => <label key={participant.id}><span className="person-avatar">{participant.name.slice(0, 1).toUpperCase()}</span><strong>{participant.name}</strong><div>{splitType === "exact" && <i>{trip.home_currency}</i>}<input type="text" inputMode="decimal" autoComplete="off" value={customSplits[participant.id] ?? ""} onChange={(event) => setCustomSplits((items) => ({ ...items, [participant.id]: event.target.value }))} aria-label={`${participant.name} ${splitType === "exact" ? "amount" : "percentage"}`} />{splitType === "percentage" && <i>%</i>}</div></label>)}
               <p className={customValid ? "split-total valid" : "split-total"}><span>Total</span><strong>{splitType === "percentage" ? `${customTotal.toFixed(2)}%` : money(customTotal, trip.home_currency)}</strong><small>needs {splitType === "percentage" ? "100%" : money(amountHome || 0, trip.home_currency)}</small></p>
             </div>
           )}
