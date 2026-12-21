@@ -9,7 +9,7 @@ import { ReceiptViewer } from "./ReceiptViewer";
 
 const OPEN_X = -152;
 
-export function ExpenseCard({ expense, trip, onEdit, onDelete }: { expense: Expense; trip: Trip; onEdit: () => void; onDelete: () => void }) {
+export function ExpenseCard({ expense, trip, shareNote, onEdit, onDelete }: { expense: Expense; trip: Trip; shareNote?: string; onEdit: () => void; onDelete: () => void }) {
   const [actions, setActions] = useState(false);
   const [viewReceipt, setViewReceipt] = useState(false);
   const [swiped, setSwiped] = useState(false);
@@ -64,7 +64,7 @@ export function ExpenseCard({ expense, trip, onEdit, onDelete }: { expense: Expe
             <span className="category-orb" style={{ background: meta.color }}><Icon size={20} /></span>
             <span className="expense-copy">
               <strong>{expense.title}</strong>
-              <small>{meta.shortLabel}{expense.paid_by_name ? ` · Paid by ${expense.paid_by_name}` : ""}{expense.location ? ` · ${expense.location}` : ""}</small>
+              <small>{meta.shortLabel}{expense.paid_by_name ? ` · Paid by ${expense.paid_by_name}` : ""}{expense.location ? ` · ${expense.location}` : ""}</small>{shareNote && <small className="share-tag">{shareNote}</small>}
             </span>
             <span className="expense-amount">
               <strong>{money(expense.amount_home, trip.home_currency)}</strong>

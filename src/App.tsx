@@ -61,6 +61,18 @@ export default function App() {
   const participants: Participant[] = currentTrip ? allParticipants.filter((participant) => participant.trip_id === currentTrip.id) : [];
   const expenseIds = new Set(expenses.map((expense) => expense.id));
   const expenseSplits: ExpenseSplit[] = allSplits.filter((split) => expenseIds.has(split.expense_id));
+  const shareNotes = useMemo(() => {
+    const notes: Record<string, string> = {};
+    if (!currentTrip?.is_group || participants.length < 2) return notes;
+    const sharedBy = new Map<string, Set<string>>();
+    expenseSplits.forEach((split) => { if (split.amount_owed > 0) { const set = sharedBy.get(split.expense_id) ?? new Set<string>(); set.add(split.participant_id); sharedBy.set(split.expense_id, set); } });
+    sharedBy.forEach((ids, expenseId) => {
+      const out = participants.filter((participant) => !ids.has(participant.id)).map((participant) => participant.name);
+      if (out.length && out.length < participants.length) notes[expenseId] = `Not for ${out.join(", ")}`;
+    });
+    return notes;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentTrip?.is_group, participants.map((p) => p.id + p.name).join("|"), expenseSplits]);
 
   const account = useProfile();
   const sync = useSyncState();
@@ -210,9 +222,9 @@ export default function App() {
         <div className="app-content">
           <AnimatePresence mode="wait" initial={false}>
             <motion.div key={view} initial={reduceMotion ? false : { opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} exit={reduceMotion ? undefined : { opacity: 0, x: -8 }} transition={{ duration: 0.18 }}>
-              {view === "entries" && <EntriesScreen trip={currentTrip} expenses={expenses} total={metrics.total} dailyAverage={metrics.dailyAverage} categoryTotals={metrics.categoryTotals} onAdd={() => setModal({ type: "expense" })} onEdit={(expense) => setModal({ type: "expense", expense })} onDelete={(expense) => setModal({ type: "delete-expense", expense })} onStats={() => setView("stats")} />}
+              {view === "entries" && <EntriesScreen trip={currentTrip} expenses={expenses} shareNotes={shareNotes} total={metrics.total} dailyAverage={metrics.dailyAverage} categoryTotals={metrics.categoryTotals} onAdd={() => setModal({ type: "expense" })} onEdit={(expense) => setModal({ type: "expense", expense })} onDelete={(expense) => setModal({ type: "delete-expense", expense })} onStats={() => setView("stats")} />}
               {view === "stats" && <StatsScreen trip={currentTrip} total={metrics.total} dailyAverage={metrics.dailyAverage} activeDays={metrics.activeDays} categoryTotals={metrics.categoryTotals} participants={participants} expenses={expenses} splits={expenseSplits} transfers={transfers as Transfer[]} onSettle={(suggestion) => setModal({ type: "settlement", suggestion })} onDeleteTransfer={(transfer) => setModal({ type: "delete-transfer", transfer })} />}
-              {view === "search" && <SearchScreen trip={currentTrip} expenses={expenses} participants={participants} onEdit={(expense) => setModal({ type: "expense", expense })} onDelete={(expense) => setModal({ type: "delete-expense", expense })} />}
+              {view === "search" && <SearchScreen trip={currentTrip} expenses={expenses} shareNotes={shareNotes} participants={participants} onEdit={(expense) => setModal({ type: "expense", expense })} onDelete={(expense) => setModal({ type: "delete-expense", expense })} />}
               {view === "map" && <MapScreen trip={currentTrip} expenses={expenses} />}
               {view === "settings" && <SettingsScreen trips={trips} currentTrip={currentTrip} rates={rates} theme={theme} onTheme={() => setTheme(theme === "light" ? "dark" : "light")} onAddTrip={() => setModal({ type: "trip" })} onEditTrip={(trip) => setModal({ type: "trip", trip })} onDeleteTrip={(trip) => setModal({ type: "delete-trip", trip })} onRate={(rate) => setModal({ type: "rate", rate })} onDeleteRate={(rate) => setModal({ type: "delete-rate", rate })} onExport={downloadBackup} onImport={() => importRef.current?.click()} onClear={() => setModal({ type: "clear" })} onShare={() => setModal({ type: "share" })} syncMode={sync.mode} onPasswordChanged={() => notify("Password changed.")} />}
             </motion.div>

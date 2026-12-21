@@ -4,6 +4,7 @@ import { currencies } from "../data/categories";
 import { db } from "../db/database";
 import type { Participant, Trip } from "../types";
 import { dateInputValue, parseAmount } from "../utils/format";
+import { equalSplit } from "../utils/group";
 
 export function TripForm({ trip, participants: initialParticipants = [], onDone, onCancel, notify }: {
   trip?: Trip;
@@ -80,6 +81,10 @@ export function TripForm({ trip, participants: initialParticipants = [], onDone,
             const baseCents = Math.floor(totalCents / remainingSplits.length);
             let remainder = totalCents - baseCents * remainingSplits.length;
             await db.expenseSplits.bulkPut(remainingSplits.map((split) => ({ ...split, amount_owed: Number((split.amount_owed + (baseCents + (remainder-- > 0 ? 1 : 0)) / 100).toFixed(2)) })));
+          } else if (namedParticipants.length) {
+            // Everyone who shared this bill was removed: share it among the people still on the trip,
+            // so the payer isn't owed money that nobody owes.
+            await db.expenseSplits.bulkPut(equalSplit(removedTotal, namedParticipants).map((split) => ({ ...split, expense_id: expenseId })));
           }
         }
         if (namedParticipants[0]) await db.expenses.where("trip_id").equals(id).and((expense) => Boolean(expense.paid_by_participant_id && removedIds.includes(expense.paid_by_participant_id))).modify({ paid_by_participant_id: namedParticipants[0].id });

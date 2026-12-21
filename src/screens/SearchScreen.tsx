@@ -9,9 +9,10 @@ import { money } from "../utils/format";
 
 const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 
-export function SearchScreen({ trip, expenses, participants = [], onEdit, onDelete }: {
+export function SearchScreen({ trip, expenses, shareNotes = {}, participants = [], onEdit, onDelete }: {
   trip: Trip;
   expenses: Expense[];
+  shareNotes?: Record<string, string>;
   participants?: Participant[];
   onEdit: (expense: Expense) => void;
   onDelete: (expense: Expense) => void;
@@ -79,7 +80,7 @@ export function SearchScreen({ trip, expenses, participants = [], onEdit, onDele
       </section>
       <div className="result-heading"><strong>{results.length} result{results.length === 1 ? "" : "s"}{results.length > 0 && <> · {money(total, trip.home_currency)}</>}</strong><span>Newest first</span></div>
       <div className="search-results">
-        {results.length ? results.map((expense) => <ExpenseCard key={expense.id} expense={expense} trip={trip} onEdit={() => onEdit(expense)} onDelete={() => onDelete(expense)} />) : <EmptyState title={expenses.length ? "Nothing found" : "No expenses yet"} text={expenses.length ? "Try a broader search or clear the active filters." : "Add an expense on the Entries screen and it will show up here."} />}
+        {results.length ? results.map((expense) => <ExpenseCard key={expense.id} expense={expense} trip={trip} shareNote={shareNotes[expense.id]} onEdit={() => onEdit(expense)} onDelete={() => onDelete(expense)} />) : <EmptyState title={expenses.length ? "Nothing found" : "No expenses yet"} text={expenses.length ? "Try a broader search or clear the active filters." : "Add an expense on the Entries screen and it will show up here."} />}
       </div>
     </motion.div>
   );
