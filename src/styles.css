@@ -640,13 +640,21 @@ button, a, input, select, textarea, label, [role="tab"] { -webkit-tap-highlight-
 .welcome-screen section .button { width: 100%; max-width: 320px; } .welcome-screen section { display: grid; gap: 12px; justify-items: start; } .welcome-logout { margin-top: 18px; }
 
 /* Split between: who shares this bill */
-.share-picker { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: 7px; }
-.share-picker legend { padding: 0; margin-bottom: 7px; font-size: 0.82rem; font-weight: 700; }
-.share-picker legend em { display: block; font-style: normal; font-weight: 500; color: var(--muted); font-size: 0.76rem; margin-top: 2px; }
-.share-picker > div { display: flex; flex-wrap: wrap; gap: 7px; }
-.share-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 13px; border-radius: 999px; border: 1.5px solid var(--line); background: var(--surface); color: var(--muted); font: inherit; font-size: 0.86rem; font-weight: 600; cursor: pointer; text-decoration: line-through; max-width: 100%; }
-.share-chip.on { text-decoration: none; color: var(--ink); border-color: var(--accent); background: var(--accent-soft); }
-.share-chip.on svg { color: var(--accent); }
-.share-chip svg { flex: none; }
-.share-note { color: var(--muted); font-size: 0.78rem; }
+.share-picker { border: 0; padding: 12px 12px 10px; margin: 0; min-width: 0; display: grid; gap: 10px; background: var(--surface); border-radius: 12px; }
+.share-picker-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.share-picker legend { float: left; padding: 0; font-size: 0.86rem; font-weight: 750; color: var(--ink); }
+.share-all { min-height: 32px; padding: 0 12px; border: 0; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font: inherit; font-size: 0.76rem; font-weight: 750; cursor: pointer; }
+.share-count { font-size: 0.76rem; font-weight: 650; color: var(--muted); }
+.share-people { display: grid; grid-template-columns: repeat(auto-fill, minmax(66px, 1fr)); gap: 4px 2px; }
+.share-person { min-width: 0; display: grid; justify-items: center; gap: 3px; padding: 8px 4px 7px; border: 0; border-radius: 12px; background: transparent; font: inherit; color: var(--ink); cursor: pointer; transition: background .15s ease; }
+.share-person:active { background: var(--surface-2); }
+.share-avatar { position: relative; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; font-size: 1.05rem; font-weight: 800; color: #fff; background: hsl(var(--hue) 62% 48%); box-shadow: 0 0 0 2.5px var(--surface), 0 0 0 4.5px var(--accent); transition: transform .18s ease, filter .18s ease, box-shadow .18s ease, opacity .18s ease; }
+.share-avatar i { position: absolute; right: -3px; bottom: -3px; display: grid; place-items: center; width: 19px; height: 19px; border-radius: 50%; color: #fff; background: var(--accent); box-shadow: 0 0 0 2px var(--surface); font-style: normal; }
+.share-person strong { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.8rem; font-weight: 700; margin-top: 4px; }
+.share-person small { font-size: 0.72rem; font-weight: 600; color: var(--accent); font-variant-numeric: tabular-nums; }
+.share-person:not(.on) .share-avatar { filter: grayscale(1); opacity: .38; transform: scale(.9); box-shadow: 0 0 0 2.5px var(--surface), 0 0 0 4px var(--line); }
+.share-person:not(.on) .share-avatar i { background: var(--muted); }
+.share-person:not(.on) strong { color: var(--muted); text-decoration: line-through; text-decoration-thickness: 1.5px; }
+.share-person:not(.on) small { color: var(--muted); }
+.share-note { color: var(--muted); font-size: 0.76rem; }
 .expense-card .share-tag, .share-tag { display: inline-block; width: fit-content; justify-self: start; align-self: flex-start; margin-top: 3px; padding: 1px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: 0.72rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }

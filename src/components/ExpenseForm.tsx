@@ -185,12 +185,24 @@ export function ExpenseForm({ trip, participants, expenseSplits = [], expense, i
           <div className="split-heading"><span><Users size={16} /> Group split</span><small>{sharers.length === participants.length ? `${participants.length} people` : `${sharers.length} of ${participants.length} people`}</small></div>
           <label className="field full"><span>Paid by</span><select value={paidBy} onChange={(event) => setPaidBy(event.target.value)}>{participants.map((participant) => <option value={participant.id} key={participant.id}>{participant.name}</option>)}</select></label>
           <fieldset className="share-picker">
-            <legend>Split between <em>untick anyone who didn't share this bill</em></legend>
-            <div>{participants.map((participant) => {
+            <div className="share-picker-head">
+              <legend>Who shared this bill?</legend>
+              {leftOut.length > 0
+                ? <button type="button" className="share-all" onClick={() => { setSharing(participants.map((participant) => participant.id)); setCustomSplits({}); }}>Everyone</button>
+                : <span className="share-count">Everyone</span>}
+            </div>
+            <div className="share-people">{participants.map((participant, index) => {
               const on = sharing.includes(participant.id);
-              return <button type="button" key={participant.id} className={on ? "share-chip on" : "share-chip"} aria-pressed={on} onClick={() => toggleSharing(participant.id)}>{on ? <Check size={14} /> : <X size={14} />}{participant.name}</button>;
+              const share = on && splitType === "equal" && sharers.length && amountHome > 0 ? money(amountHome / sharers.length, trip.home_currency) : "";
+              return (
+                <button type="button" key={participant.id} className={on ? "share-person on" : "share-person"} aria-pressed={on} onClick={() => toggleSharing(participant.id)} style={{ "--hue": `${(index * 67 + 340) % 360}` } as React.CSSProperties}>
+                  <span className="share-avatar">{participant.name.trim().slice(0, 1).toUpperCase() || "?"}<i>{on ? <Check size={11} strokeWidth={3.5} /> : <X size={11} strokeWidth={3.5} />}</i></span>
+                  <strong>{participant.name}</strong>
+                  <small>{on ? share || "shares" : "skips"}</small>
+                </button>
+              );
             })}</div>
-            {leftOut.length > 0 && <small className="share-note">{leftOut.map((participant) => participant.name).join(", ")} {leftOut.length === 1 ? "doesn't" : "don't"} pay for this one.</small>}
+            <small className="share-note">{leftOut.length ? `${leftOut.map((participant) => participant.name).join(", ")} ${leftOut.length === 1 ? "isn't" : "aren't"} paying for this one.` : "Tap a person to leave them out."}</small>
           </fieldset>
           <div className="segmented-control" role="group" aria-label="Split type">
             <button type="button" className={splitType === "equal" ? "active" : ""} onClick={() => chooseSplitType("equal")}>Equally</button>
