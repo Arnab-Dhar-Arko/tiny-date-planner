@@ -19,7 +19,7 @@ TRACK EVERY EXPENSE
 • Daily average and budget progress at a glance
 
 SPLIT WITH YOUR GROUP
-• Group trips for 2–5 people
+• Group trips for any number of people
 • Split equally, by exact amounts or by percentages
 • See each person's balance and the fewest payments to settle up
 • Record payments as people pay each other back
