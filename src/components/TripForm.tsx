@@ -24,7 +24,9 @@ export function TripForm({ trip, participants: initialParticipants = [], onDone,
   const [isGroup, setIsGroup] = useState(Boolean(trip?.is_group));
   const [participants, setParticipants] = useState<Participant[]>(initialParticipants.length ? initialParticipants : []);
   const namedParticipants = participants.filter((participant) => participant.name.trim());
-  const groupValid = !isGroup || (namedParticipants.length >= 2 && namedParticipants.length <= 5);
+  const nameKeys = namedParticipants.map((participant) => participant.name.trim().toLowerCase());
+  const duplicateNames = [...new Set(nameKeys.filter((key, index) => nameKeys.indexOf(key) !== index))];
+  const groupValid = !isGroup || (namedParticipants.length >= 2 && duplicateNames.length === 0);
   const valid = name.trim() && parseAmount(totalBudget) > 0 && parseAmount(dailyBudget) > 0 && startDate && endDate && endDate >= startDate && groupValid;
   const [tried, setTried] = useState(false);
   const problems = [
@@ -32,12 +34,15 @@ export function TripForm({ trip, participants: initialParticipants = [], onDone,
     !(parseAmount(totalBudget) > 0) && "enter a total budget",
     !(parseAmount(dailyBudget) > 0) && "enter a daily target",
     (!startDate || !endDate) && "pick the dates",
-    !groupValid && "name at least two people",
+    isGroup && namedParticipants.length < 2 && "name at least two people",
+    isGroup && duplicateNames.length > 0 && "give each person a different name",
   ].filter(Boolean) as string[];
 
   function addParticipant() {
-    if (participants.length >= 5) return;
-    setParticipants((items) => [...items, { id: crypto.randomUUID(), trip_id: trip?.id ?? "", name: "", created_at: new Date().toISOString() }]);
+    const id = crypto.randomUUID();
+    setParticipants((items) => [...items, { id, trip_id: trip?.id ?? "", name: "", created_at: new Date().toISOString() }]);
+    // Put the cursor in the new name box so people can be added quickly.
+    window.setTimeout(() => document.querySelector<HTMLInputElement>(`[data-participant="${id}"]`)?.focus(), 60);
   }
 
   function toggleGroup() {
@@ -113,16 +118,17 @@ export function TripForm({ trip, participants: initialParticipants = [], onDone,
       </div>
       <label className="field full"><span>Home currency</span><select value={currency} onChange={(event) => setCurrency(event.target.value)}>{currencies.map((item) => <option key={item}>{item}</option>)}</select></label>
       <button type="button" className={`group-trip-toggle ${isGroup ? "active" : ""}`} onClick={toggleGroup} aria-pressed={isGroup}>
-        <span><Users size={18} /></span><p><strong>Group trip</strong><small>Split expenses and settle balances with 2 to 5 people.</small></p><i />
+        <span><Users size={18} /></span><p><strong>Group trip</strong><small>Split expenses and settle balances with your group, as many people as you like.</small></p><i />
       </button>
       {isGroup && (
         <section className="participant-editor">
-          <div><span>Participants</span><small>{namedParticipants.length}/5 people</small></div>
+          <div><span>Participants</span><small>{namedParticipants.length} {namedParticipants.length === 1 ? "person" : "people"}</small></div>
           {participants.map((participant, index) => (
-            <label key={participant.id}><span>{index + 1}</span><input value={participant.name} onChange={(event) => setParticipants((items) => items.map((item) => item.id === participant.id ? { ...item, name: event.target.value } : item))} placeholder={`Participant ${index + 1}`} aria-label={`Participant ${index + 1} name`} /><button type="button" onClick={() => setParticipants((items) => items.filter((item) => item.id !== participant.id))} aria-label={`Remove participant ${index + 1}`}><X size={14} /></button></label>
+            <label key={participant.id}><span>{index + 1}</span><input value={participant.name} onChange={(event) => setParticipants((items) => items.map((item) => item.id === participant.id ? { ...item, name: event.target.value } : item))} placeholder={`Participant ${index + 1}`} aria-label={`Participant ${index + 1} name`} data-participant={participant.id} enterKeyHint={index === participants.length - 1 ? "next" : undefined} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); if (index === participants.length - 1 && participant.name.trim()) addParticipant(); else document.querySelector<HTMLInputElement>(`[data-participant="${participants[index + 1]?.id}"]`)?.focus(); } }} /><button type="button" onClick={() => setParticipants((items) => items.filter((item) => item.id !== participant.id))} aria-label={`Remove participant ${index + 1}`}><X size={14} /></button></label>
           ))}
-          {participants.length < 5 && <button type="button" className="add-participant" onClick={addParticipant}><Plus size={14} /> Add participant</button>}
+          <button type="button" className="add-participant" onClick={addParticipant}><Plus size={14} /> Add participant</button>
           {namedParticipants.length < 2 && <p className="form-error">A group trip needs at least two named participants.</p>}
+          {duplicateNames.length > 0 && <p className="form-error">Two people have the same name. Add a letter or surname so you can tell them apart.</p>}
         </section>
       )}
       {endDate < startDate && <p className="form-error">End date must be after the start date.</p>}

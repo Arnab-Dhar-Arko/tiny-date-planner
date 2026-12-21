@@ -69,7 +69,7 @@ Roam Budget is a polished, local-first travel budget tracker inspired by the sup
 
 - Responsive mobile-first dashboard with Entries, Stats, Search, Map, and Settings views
 - Trip, expense, and exchange-rate CRUD with validation and confirmation dialogs
-- Group trips for 2 to 5 people with equal, exact, or percentage expense splits
+- Group trips for any number of people with equal, exact, or percentage expense splits
 - Per-person balances, greedy debt simplification, and locally recorded settlements
 - Multi-currency expense conversion with cached mock rates and manual-rate fallback
 - Dynamic KPI cards, category analytics, date grouping, and search filters

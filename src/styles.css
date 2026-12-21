@@ -610,7 +610,7 @@ button, a, input, select, textarea, label, [role="tab"] { -webkit-tap-highlight-
 .sheet-grab { touch-action: none; }
 .sheet-handle { display: none; }
 @media (max-width: 600px) {
-  .modal-sheet { max-height: calc(100dvh - 24px - env(safe-area-inset-top)); overscroll-behavior: contain; }
+  .modal-sheet { max-height: calc(100dvh - 24px - env(safe-area-inset-top)); overscroll-behavior: contain; overflow-x: hidden; }
   .sheet-handle { display: block; width: 42px; height: 5px; margin: -6px auto 10px; background: var(--line); border-radius: 9px; }
   .modal-sheet .form-stack > .form-actions, .modal-sheet .settlement-form > .form-actions {
     position: sticky; bottom: calc(-1 * max(16px, env(safe-area-inset-bottom))); z-index: 3;
