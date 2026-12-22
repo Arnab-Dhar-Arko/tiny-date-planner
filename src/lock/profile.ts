@@ -12,6 +12,9 @@ export interface Profile {
   pinHash: string;
   createdAt: string;
   privacyAcceptedAt: string;
+  /** Salted hash of the one-time recovery code (never the code itself). Missing on older accounts. */
+  rcSalt?: string;
+  rcHash?: string;
 }
 
 /** Older profile (name + PIN only), from before email accounts. */
@@ -103,6 +106,25 @@ export async function setPassword(profile: Profile, password: string) {
   const pwSalt = newSalt();
   return store({ ...profile, pwSalt, pwHash: await pbkdf2(pwSalt, password) });
 }
+/** Recovery code: 12 characters from an alphabet without look-alikes (no 0/O, 1/I/L), shown as XXXX-XXXX-XXXX. */
+const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+export function generateRecoveryCode() {
+  const bytes = crypto.getRandomValues(new Uint8Array(12));
+  const chars = [...bytes].map((b) => CODE_ALPHABET[b % CODE_ALPHABET.length]).join("");
+  return `${chars.slice(0, 4)}-${chars.slice(4, 8)}-${chars.slice(8)}`;
+}
+/** Ignores spaces, dashes and letter case. */
+export const normalizeRecoveryCode = (code: string) => code.toUpperCase().replace(/[^A-Z0-9]/g, "");
+export const hasRecoveryCode = (profile: Profile | null) => Boolean(profile?.rcHash && profile.rcSalt);
+export async function setRecoveryCode(profile: Profile, code: string) {
+  const rcSalt = newSalt();
+  return store({ ...profile, rcSalt, rcHash: await pbkdf2(rcSalt, normalizeRecoveryCode(code)) });
+}
+export async function checkRecoveryCode(profile: Profile, code: string) {
+  if (!profile.rcSalt || !profile.rcHash) return false;
+  return (await pbkdf2(profile.rcSalt, normalizeRecoveryCode(code))) === profile.rcHash;
+}
+
 export const updateDetails = (profile: Profile, details: { name?: string; email?: string }) =>
   store({ ...profile, name: details.name?.trim() || profile.name, email: details.email?.trim().toLowerCase() || profile.email });
 

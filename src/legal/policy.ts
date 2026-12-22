@@ -1,14 +1,14 @@
 /** Single source for the privacy policy: shown in the app and published as privacy.html for the Play Store. */
 export const APP_NAME = "TravelTab";
 export const CONTACT_EMAIL = "arnab20.dhar@gmail.com";
-export const POLICY_UPDATED = "20 December 2026";
+export const POLICY_UPDATED = "22 December 2026";
 
 export const POLICY: { heading: string; body: string[] }[] = [
   { heading: "The short version", body: [
     "TravelTab keeps your trips, expenses, bill photos and account on your own phone. We don't run servers that collect your data, we don't show ads, and we don't track you.",
   ] },
   { heading: "What the app stores, and where", body: [
-    "Your account: your name, email address, and your password and PIN in scrambled (hashed) form. They are stored only on this phone and are used only to open the app.",
+    "Your account: your name, email address, and your password, PIN and recovery code in scrambled (hashed) form. They are stored only on this phone and are used only to open the app or to let you back in if you forget your password or PIN.",
     "Your trips: budgets, expenses, notes, places, the names of people you travel with, and bill photos you add. They are stored only on this phone, in the app's private storage.",
     "Settings such as dark mode are stored on this phone.",
   ] },

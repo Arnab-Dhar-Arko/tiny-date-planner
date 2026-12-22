@@ -5,7 +5,8 @@ import { installInfo, onInstallChange, promptInstall } from "../pwa";
 import { Check, FileText, Grid3x3, KeyRound, Lock, LogOut, Smartphone, UserRound, UserX } from "lucide-react";
 import { EMAIL_RE } from "../lock/profile";
 import { APP_NAME } from "../legal/policy";
-import { useProfile } from "../lock/LockGate";
+import { RecoveryCodeBox, useProfile } from "../lock/LockGate";
+import { hasRecoveryCode } from "../lock/profile";
 import { motion } from "framer-motion";
 import type { ExchangeRate, Trip } from "../types";
 import { money, shortDate } from "../utils/format";
@@ -28,18 +29,19 @@ export function SettingsScreen({ trips, currentTrip, rates, theme, onTheme, onAd
   syncMode: SyncMode;
   onPasswordChanged?: () => void;
 }) {
-  const { profile, lock, logout, changePin, updateDetails, changePassword, deleteAccount, showPolicy } = useProfile();
+  const { profile, lock, logout, changePin, updateDetails, changePassword, deleteAccount, newRecoveryCode, showPolicy } = useProfile();
+  const [shownCode, setShownCode] = useState("");
   const [editing, setEditing] = useState(false);
   const [draftName, setDraftName] = useState(profile?.name ?? "");
   const [draftEmail, setDraftEmail] = useState(profile?.email ?? "");
-  const [panel, setPanel] = useState<"" | "password" | "delete">("");
+  const [panel, setPanel] = useState<"" | "password" | "delete" | "recovery">("");
   const [pwCurrent, setPwCurrent] = useState("");
   const [pwNext, setPwNext] = useState("");
   const [panelError, setPanelError] = useState("");
   const [panelBusy, setPanelBusy] = useState(false);
   const [install, setInstall] = useState(installInfo);
   const [showHowTo, setShowHowTo] = useState(false);
-  const openPanel = (next: "" | "password" | "delete") => { setPanel(next); setPwCurrent(""); setPwNext(""); setPanelError(""); };
+  const openPanel = (next: "" | "password" | "delete" | "recovery") => { setPanel(next); setPwCurrent(""); setPwNext(""); setPanelError(""); setShownCode(""); };
   useEffect(() => onInstallChange(() => setInstall(installInfo())), []);
   return (
     <motion.div className="screen" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
@@ -74,6 +76,17 @@ export function SettingsScreen({ trips, currentTrip, rates, theme, onTheme, onAd
               {showHowTo && <p className="install-howto">{install.isIOS ? "In Safari, tap the Share button, then \u201CAdd to Home Screen\u201D." : "Open your browser menu (\u22EE) and tap \u201CInstall app\u201D or \u201CAdd to Home screen\u201D."}</p>}
             </>
           )}
+          <button className="setting-row" onClick={() => openPanel(panel === "recovery" ? "" : "recovery")}><span><ShieldCheck size={18} /></span><p><strong>Recovery code</strong><small>{hasRecoveryCode(profile) ? "Lets you get back in if you forget your password and PIN" : "Not set up yet. Make one so you can't get locked out"}</small></p><b className={hasRecoveryCode(profile) ? "" : "attention"}>{hasRecoveryCode(profile) ? "New code" : "Set up"}</b></button>
+          {panel === "recovery" && (shownCode ? (
+            <div className="account-edit"><RecoveryCodeBox code={shownCode} /><div className="form-actions"><button type="button" className="button primary small" onClick={() => openPanel("")}>I've saved it</button></div></div>
+          ) : (
+            <form className="account-edit" onSubmit={async (event) => { event.preventDefault(); setPanelBusy(true); const result = await newRecoveryCode(pwCurrent); setPanelBusy(false); if (result.error) setPanelError(result.error); else if (result.code) setShownCode(result.code); }}>
+              {hasRecoveryCode(profile) && <p className="muted small-note">A new code replaces your old one. The old code stops working.</p>}
+              <label className="field full"><span>Enter your password</span><input type="password" autoComplete="current-password" value={pwCurrent} onChange={(event) => setPwCurrent(event.target.value)} /></label>
+              {panelError && <small className="field-error">{panelError}</small>}
+              <div className="form-actions"><button type="button" className="button secondary small" onClick={() => openPanel("")}>Cancel</button><button className="button primary small" disabled={!pwCurrent || panelBusy}>{hasRecoveryCode(profile) ? "Make a new code" : "Make my code"}</button></div>
+            </form>
+          ))}
           <button className="setting-row" onClick={lock}><span><Lock size={18} /></span><p><strong>Lock now</strong><small>Locks by itself after 5 minutes in the background</small></p><b>Lock</b></button>
           <button className="setting-row" onClick={logout}><span><LogOut size={18} /></span><p><strong>Log out</strong><small>Your trips stay on this phone. Sign in again with your password.</small></p><b>Log out</b></button>
           <button className="setting-row" onClick={showPolicy}><span><FileText size={18} /></span><p><strong>Privacy policy</strong><small>What {APP_NAME} stores and where</small></p><b>Read</b></button>

@@ -658,3 +658,23 @@ button, a, input, select, textarea, label, [role="tab"] { -webkit-tap-highlight-
 .share-person:not(.on) small { color: var(--muted); }
 .share-note { color: var(--muted); font-size: 0.76rem; }
 .expense-card .share-tag, .share-tag { display: inline-block; width: fit-content; justify-self: start; align-self: flex-start; margin-top: 3px; padding: 1px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: 0.72rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+
+/* Account recovery */
+.recover-card { gap: 10px; }
+.recover-option { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px; width: 100%; padding: 13px 14px; border: 1.5px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.recover-option:not(:disabled):active { border-color: var(--accent); }
+.recover-option:disabled { opacity: .55; cursor: not-allowed; }
+.recover-option > span { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 11px; background: var(--accent-soft); color: var(--accent); }
+.recover-option p { display: grid; gap: 2px; margin: 0; }
+.recover-option strong { font-size: 0.9rem; }
+.recover-option small { color: var(--muted); font-size: 0.76rem; line-height: 1.35; }
+.danger-link { display: inline-flex; align-items: center; justify-content: center; gap: 6px; color: var(--danger, #c0392b); }
+.recovery-box { display: grid; gap: 12px; justify-items: center; text-align: center; }
+.recovery-box p { margin: 0; color: var(--muted); font-size: 0.84rem; line-height: 1.45; }
+.recovery-code { display: block; width: 100%; padding: 14px 10px; border: 2px dashed var(--accent); border-radius: 14px; background: var(--accent-soft); color: var(--ink); font: 800 1.35rem/1.2 ui-monospace, "SF Mono", Menlo, Consolas, monospace; letter-spacing: 0.08em; user-select: all; overflow-wrap: anywhere; }
+.code-input { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; letter-spacing: 0.08em; text-transform: uppercase; }
+.setting-row b.attention { background: var(--accent); color: #fff; }
+.small-note { margin: 0; font-size: 0.78rem; }
+.lock-card .recover-option p { color: var(--ink); text-align: left; }
+.lock-card .recover-option strong { color: var(--ink); }
+.lock-card .recover-option small { color: var(--muted); }
