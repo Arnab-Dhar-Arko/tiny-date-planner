@@ -1,12 +1,13 @@
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowLeft, Delete, Eye, EyeOff, Lock, ShieldCheck, X } from "lucide-react";
+import { ArrowLeft, Check, Copy, Delete, Eye, EyeOff, KeyRound, Lock, ShieldCheck, Trash2, X } from "lucide-react";
+import { copyText } from "../sync/downloads";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { Logo } from "../components/Logo";
 import { APP_NAME, POLICY, POLICY_UPDATED } from "../legal/policy";
 import { exitNativeApp, haptic } from "../native";
 import {
-  attemptState, checkLegacyPin, checkPassword, checkPin, clearMisses, createAccount, EMAIL_RE, eraseDevice, loadLegacy, loadProfile,
-  isSignedOut, passwordStrength, recordMiss, RELOCK_AFTER_MS, setPassword, setPin, setSignedOut, storageWorks, updateDetails, type Profile,
+  attemptState, checkLegacyPin, checkPassword, checkPin, checkRecoveryCode, clearMisses, createAccount, EMAIL_RE, eraseDevice, generateRecoveryCode, hasRecoveryCode, loadLegacy, loadProfile,
+  isSignedOut, passwordStrength, recordMiss, RELOCK_AFTER_MS, setPassword, setPin, setRecoveryCode, setSignedOut, storageWorks, updateDetails, type Profile,
 } from "./profile";
 
 interface AccountApi {
@@ -18,11 +19,13 @@ interface AccountApi {
   verifyPassword: (password: string) => Promise<boolean>;
   changePassword: (current: string, next: string) => Promise<string | null>;
   deleteAccount: (password: string) => Promise<string | null>;
+  /** Checks the password, then makes a new recovery code (the old one stops working). */
+  newRecoveryCode: (password: string) => Promise<{ code?: string; error?: string }>;
   showPolicy: () => void;
 }
 const AccountContext = createContext<AccountApi>({
   profile: null, lock: () => {}, logout: () => {}, changePin: () => {}, updateDetails: () => {}, verifyPassword: async () => false,
-  changePassword: async () => null, deleteAccount: async () => null, showPolicy: () => {},
+  changePassword: async () => null, deleteAccount: async () => null, newRecoveryCode: async () => ({}), showPolicy: () => {},
 });
 export const useProfile = () => useContext(AccountContext);
 
@@ -37,6 +40,11 @@ type Screen =
   | { kind: "change-current" }
   | { kind: "password"; purpose: "unlock" | "reset-pin" | "signin" }
   | { kind: "forgot" }
+  | { kind: "forgot-pin" }
+  | { kind: "forgot-code" }
+  | { kind: "new-password"; then: "open" | "pin" }
+  | { kind: "erase" }
+  | { kind: "show-code"; code: string }
   | { kind: "logged-out" };
 
 export function LockGate({ children }: { children: ReactNode }) {
@@ -70,6 +78,8 @@ export function LockGate({ children }: { children: ReactNode }) {
       case "change-current": setScreen({ kind: "open" }); return true;
       case "password": if (screen.purpose === "signin") return false; setScreen({ kind: "unlock" }); return true;
       case "forgot": setScreen(isSignedOut() ? { kind: "password", purpose: "signin" } : { kind: "unlock" }); return true;
+      case "forgot-pin": case "forgot-code": case "erase": setScreen({ kind: "forgot" }); return true;
+      case "new-password": setScreen({ kind: "forgot" }); return true;
       default: return false;
     }
   }, [screen]);
@@ -81,9 +91,13 @@ export function LockGate({ children }: { children: ReactNode }) {
 
   async function finishPin(purpose: PinPurpose, pin: string) {
     if (purpose === "setup" && pending.current) {
-      const created = await createAccount({ ...pending.current, pin });
+      const code = generateRecoveryCode();
+      const created = await setRecoveryCode(await createAccount({ ...pending.current, pin }), code);
       pending.current = null;
       setProfile(created);
+      clearMisses();
+      setScreen({ kind: "show-code", code });
+      return;
     } else if (profile) {
       setProfile(await setPin(profile, pin));
     }
@@ -120,6 +134,13 @@ export function LockGate({ children }: { children: ReactNode }) {
       window.location.reload();
       return null;
     },
+    newRecoveryCode: async (password) => {
+      if (!profile) return { error: "No account on this phone." };
+      if (!(await checkPassword(profile, password))) return { error: "That password isn't right." };
+      const code = generateRecoveryCode();
+      setProfile(await setRecoveryCode(profile, code));
+      return { code };
+    },
     showPolicy: () => setPolicyOpen(true),
   };
 
@@ -147,9 +168,10 @@ export function LockGate({ children }: { children: ReactNode }) {
       lockScreen = <RegisterForm upgrade={screen.upgrade} onPolicy={() => setPolicyOpen(true)} onBack={screen.upgrade ? undefined : () => setScreen({ kind: "welcome" })}
         onDone={async (details) => {
           if (screen.upgrade) {
-            setProfile(await createAccount({ ...details, pin: screen.upgrade.pin }));
+            const code = generateRecoveryCode();
+            setProfile(await setRecoveryCode(await createAccount({ ...details, pin: screen.upgrade.pin }), code));
             legacy.current = null;
-            setScreen({ kind: "open" });
+            setScreen({ kind: "show-code", code });
           } else {
             pending.current = details;
             setScreen({ kind: "pin-new", purpose: "setup" });
@@ -200,14 +222,56 @@ export function LockGate({ children }: { children: ReactNode }) {
       );
       break;
     case "forgot":
+      lockScreen = profile ? (
+        <main className="lock-screen">
+          <div className="lock-card recover-card">
+            <BackButton onClick={goBack} />
+            <h1>Can't get in?</h1>
+            <p>Your password and PIN are kept only on this phone, so there's no email reset. Choose what you still have:</p>
+            <button className="recover-option" onClick={() => setScreen({ kind: "forgot-pin" })}>
+              <span><Lock size={18} /></span><p><strong>I remember my PIN</strong><small>Enter your PIN, then choose a new password.</small></p>
+            </button>
+            <button className="recover-option" onClick={() => setScreen({ kind: "forgot-code" })} disabled={!hasRecoveryCode(profile)}>
+              <span><KeyRound size={18} /></span><p><strong>I have my recovery code</strong><small>{hasRecoveryCode(profile) ? "The XXXX-XXXX-XXXX code you saved. Set a new password and PIN." : "No recovery code was made on this phone."}</small></p>
+            </button>
+            <button type="button" className="text-button lock-link danger-link" onClick={() => setScreen({ kind: "erase" })}><Trash2 size={14} /> I have none of these</button>
+          </div>
+        </main>
+      ) : <EraseCard onBack={goBack} />;
+      break;
+    case "erase":
+      lockScreen = <EraseCard onBack={goBack} />;
+      break;
+    case "forgot-pin":
+      lockScreen = <PinPad key="forgot-pin" title="Enter your PIN" subtitle="Then choose a new password." limited onBack={goBack}
+        onComplete={async (pin) => {
+          if (!profile || !(await checkPin(profile, pin))) return null;
+          clearMisses();
+          setScreen({ kind: "new-password", then: "open" });
+          return "ok";
+        }} />;
+      break;
+    case "forgot-code":
+      lockScreen = <CodeEntry onBack={goBack} check={async (code) => Boolean(profile && (await checkRecoveryCode(profile, code)))}
+        onSuccess={() => { clearMisses(); setScreen({ kind: "new-password", then: "pin" }); }} />;
+      break;
+    case "new-password":
+      lockScreen = <NewPassword email={profile?.email ?? ""} onBack={goBack} afterPin={screen.then === "pin"}
+        onSave={async (password) => {
+          if (!profile) return;
+          setProfile(await setPassword(profile, password));
+          setSignedOut(false);
+          clearMisses();
+          setScreen(screen.then === "pin" ? { kind: "pin-new", purpose: "reset" } : { kind: "open" });
+        }} />;
+      break;
+    case "show-code":
       lockScreen = (
         <main className="lock-screen">
           <div className="lock-card">
-            <h1>Can't get in?</h1>
-            <p>For your privacy, your password and PIN exist only on this phone, so nobody can recover them, us included. You can erase {APP_NAME} on this phone and create a new account.</p>
-            <p className="lock-warn">This deletes every trip, expense and bill photo saved on this phone.</p>
-            <button className="button primary danger-fill" onClick={async () => { await eraseDevice(); window.location.reload(); }}>Erase and start again</button>
-            <button className="button secondary" onClick={goBack}>Back</button>
+            <h1>Save your recovery code</h1>
+            <RecoveryCodeBox code={screen.code} />
+            <SavedCheck onContinue={() => setScreen({ kind: "open" })} />
           </div>
         </main>
       );
@@ -312,6 +376,107 @@ function PasswordUnlock({ email, purpose, check, onSuccess, onBack, onForgot }: 
         <p className="pin-error" role="alert">{error}</p>
         <button className="button primary" disabled={!password || busy || waiting}>{busy ? "Checking…" : purpose === "signin" ? "Sign in" : "Continue"}</button>
         <button type="button" className="text-button lock-link" onClick={onForgot}>Forgot password?</button>
+      </form>
+    </main>
+  );
+}
+
+function EraseCard({ onBack }: { onBack: () => void }) {
+  return (
+    <main className="lock-screen">
+      <div className="lock-card">
+        <BackButton onClick={onBack} />
+        <h1>Start again on this phone</h1>
+        <p>Without your password, PIN or recovery code, nobody can open this account, us included. You can erase {APP_NAME} on this phone and create a new account.</p>
+        <p className="lock-warn">This deletes every trip, expense and bill photo saved on this phone. If you made a backup, you can restore it after.</p>
+        <button className="button primary danger-fill" onClick={async () => { await eraseDevice(); window.location.reload(); }}>Erase and start again</button>
+        <button className="button secondary" onClick={onBack}>Back</button>
+      </div>
+    </main>
+  );
+}
+
+/** Shows a recovery code with a copy button. Used after sign-up and in Settings. */
+export function RecoveryCodeBox({ code }: { code: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="recovery-box">
+      <p>If you ever forget your password and PIN, this code lets you set new ones and keep your trips. Write it down or take a screenshot, and keep it somewhere safe. It's shown only now.</p>
+      <output className="recovery-code" aria-label="Recovery code">{code}</output>
+      <button type="button" className="button secondary small" onClick={async () => { await copyText(code); setCopied(true); }}>{copied ? <><Check size={15} /> Copied</> : <><Copy size={15} /> Copy code</>}</button>
+    </div>
+  );
+}
+
+function SavedCheck({ onContinue }: { onContinue: () => void }) {
+  const [saved, setSaved] = useState(false);
+  return (
+    <>
+      <label className="agree-row"><input type="checkbox" checked={saved} onChange={(e) => setSaved(e.target.checked)} /><span>I've saved my recovery code</span></label>
+      <button className="button primary" disabled={!saved} onClick={onContinue}>Continue</button>
+    </>
+  );
+}
+
+function CodeEntry({ check, onSuccess, onBack }: { check: (code: string) => Promise<boolean>; onSuccess: () => void; onBack: () => void }) {
+  const [code, setCode] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [waitUntil, setWaitUntil] = useState(() => attemptState().until);
+  const waiting = waitUntil > Date.now();
+  return (
+    <main className="lock-screen">
+      <form className="lock-card" onSubmit={async (event) => {
+        event.preventDefault();
+        if (!code.trim() || busy || waiting) return;
+        setBusy(true);
+        const ok = await check(code);
+        setBusy(false);
+        if (ok) { onSuccess(); return; }
+        const miss = recordMiss();
+        setWaitUntil(miss.until);
+        setError(miss.until ? "Too many wrong tries. Wait a moment and try again." : "That code isn't right. Check each letter and try again.");
+      }}>
+        <BackButton onClick={onBack} />
+        <h1>Enter your recovery code</h1>
+        <p>The 12-character code you saved when you made your account, like ABCD-EF23-GH45.</p>
+        <label className="field full"><span>Recovery code</span>
+          <input className="code-input" autoFocus value={code} onChange={(e) => { setCode(e.target.value.toUpperCase()); setError(""); }} autoComplete="one-time-code" autoCapitalize="characters" spellCheck={false} maxLength={20} placeholder="XXXX-XXXX-XXXX" />
+        </label>
+        <p className="pin-error" role="alert">{error}</p>
+        <button className="button primary" disabled={!code.trim() || busy || waiting}>{busy ? "Checking…" : "Continue"}</button>
+      </form>
+    </main>
+  );
+}
+
+function NewPassword({ email, afterPin, onSave, onBack }: { email: string; afterPin: boolean; onSave: (password: string) => Promise<void>; onBack: () => void }) {
+  const [password, setPw] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [show, setShow] = useState(false);
+  const [tried, setTried] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const strength = passwordStrength(password);
+  const problem = !strength.ok ? "At least 8 characters, with letters and a number." : confirm !== password ? "Passwords don't match." : "";
+  return (
+    <main className="lock-screen">
+      <form className="lock-card" noValidate onSubmit={async (event) => {
+        event.preventDefault();
+        setTried(true);
+        if (problem || busy) return;
+        setBusy(true);
+        try { await onSave(password); } finally { setBusy(false); }
+      }}>
+        <BackButton onClick={onBack} />
+        <h1>Choose a new password</h1>
+        <p>For {email}.{afterPin ? " Next you'll choose a new PIN." : ""} Your trips stay as they are.</p>
+        <label className="field full"><span>New password</span>
+          <div className="pw-input"><input autoFocus type={show ? "text" : "password"} value={password} onChange={(e) => setPw(e.target.value)} autoComplete="new-password" /><button type="button" onClick={() => setShow((v) => !v)} aria-label={show ? "Hide password" : "Show password"}>{show ? <EyeOff size={18} /> : <Eye size={18} />}</button></div>
+          {password && <span className={`pw-meter s${Math.min(strength.score, 4)}`}><i /><b>{strength.label}</b></span>}
+        </label>
+        <label className="field full"><span>Confirm new password</span><input type={show ? "text" : "password"} value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password" /></label>
+        {tried && problem && <small className="field-error">{problem}</small>}
+        <button className="button primary" disabled={busy}>{busy ? "Saving…" : "Save new password"}</button>
       </form>
     </main>
   );
